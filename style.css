@@ -137,3 +137,33 @@
 	.menu-screen-premium .lower-row{margin-top:3px}
 }
 @media(prefers-reduced-motion:reduce){.difficulty-option{transition:none}}
+
+.help-hud-button{font-weight:700}
+.how-to-play-panel{width:min(650px,100%);max-height:calc(100% - 12px);padding:22px 26px 24px}
+.how-to-play-panel .dialog-top{margin-bottom:10px}
+.how-to-play-panel h2{font-size:clamp(34px,5vw,41px);line-height:.84}
+.how-to-play-panel .dialog-intro{margin-top:7px}
+.how-section{margin-top:13px}
+.how-section .controls-heading{margin-top:0}
+.how-section .guide-grid.controls-grid{margin-bottom:0}
+.how-list{display:grid;gap:6px;margin:8px 0 0;padding-left:17px;color:#b9c9c3;font-size:9px;line-height:1.5}
+.how-list li::marker{color:var(--cyan)}
+.how-list kbd{padding:1px 4px;border:1px solid #45656a;background:#102127;color:var(--cyan);font:8px var(--mono)}
+.how-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.how-info-card{min-width:0;padding:10px 11px;border:1px solid #29444a;background:linear-gradient(145deg,rgba(15,35,42,.95),rgba(8,19,24,.94))}
+.how-info-card p{margin-top:7px;color:#b9c9c3;font-size:8px;line-height:1.55}
+.how-to-play-panel .dialog-action{height:38px;margin-top:12px}
+.how-to-play-panel .close-button:focus-visible{outline:2px solid #a2fff5;outline-offset:3px}
+@media(max-width:700px){
+	.how-to-play-panel{padding:19px 20px 21px}
+	.how-section{margin-top:11px}
+	.how-list{gap:5px;font-size:8px}
+	.how-info-grid{gap:6px;margin-top:10px}
+	.how-info-card{padding:8px 9px}
+}
+@media(max-width:460px){
+	.how-to-play-panel{padding:16px 14px 18px}
+	.how-to-play-panel .dialog-top{margin-bottom:8px}
+	.how-info-grid{grid-template-columns:1fr}
+	.how-info-card p{font-size:8px}
+}

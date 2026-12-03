@@ -24,6 +24,8 @@
 	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), difficulty: initialDifficulty, running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
+	let helpReturnScreen = "menu-screen";
+	let helpOpener = null;
 
 	function updateScoreboard() {
 		$("current-score").textContent = state.score.toLocaleString();
@@ -84,11 +86,13 @@
 			levelState.timerStartTime = levelState.startTime;
 			levelState.timerStarted = true;
 		}
-		if (id === "pause-screen" && !state.paused) {
+		const openingHelpFromGame = id === "how-screen" && state.screen === "game-screen";
+		const keepingHelpPaused = id === "how-screen" && state.paused && state.pauseStarted !== null;
+		if ((id === "pause-screen" || openingHelpFromGame) && !state.paused) {
 			state.pauseStarted = performance.now();
 			state.keys = {};
 			state.touch = {};
-		} else if (state.paused && id !== "pause-screen") {
+		} else if (state.paused && id !== "pause-screen" && !keepingHelpPaused) {
 			if (levelState && state.pauseStarted !== null) {
 				const pauseDuration = performance.now() - state.pauseStarted;
 				levelState.startTime += pauseDuration;
@@ -99,7 +103,18 @@
 		screens.forEach((screen) => screen.classList.toggle("is-visible", screen.id === id));
 		state.screen = id;
 		state.running = id === "game-screen";
-		state.paused = id === "pause-screen";
+		state.paused = id === "pause-screen" || (id === "how-screen" && state.pauseStarted !== null);
+	}
+	function openHelp() {
+		helpReturnScreen = state.screen;
+		helpOpener = document.activeElement;
+		showScreen("how-screen");
+		$("help-close-button").focus();
+	}
+	function closeHelp() {
+		showScreen(helpReturnScreen);
+		if (helpOpener && typeof helpOpener.focus === "function") helpOpener.focus();
+		helpOpener = null;
 	}
 	function makeLevelState(index) {
 		const data = levelData[index];
@@ -569,7 +584,7 @@
 	function initAmbient(){state.ambient=Array.from({length:42},(_,i)=>({x:Math.random()*W,y:Math.random()*H,size:Math.random()<.2?2:1,speed:.08+Math.random()*.28,alpha:.12+Math.random()*.35,phase:i,color:Math.random()<.25?"#61dfd6":"#d4ba81"}));}
 	function toggleSetting(button,key){state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));if(key==="musicEnabled"&&state.audio){const gain=state.musicEnabled?.22:0;state.audio.lowGain.gain.setTargetAtTime(gain,state.audio.ctx.currentTime,.08);state.audio.noiseGain.gain.setTargetAtTime(state.musicEnabled?.18:0,state.audio.ctx.currentTime,.08);}if(state[key]&&(key==="musicEnabled"||key==="effectsEnabled"))ensureAudio();}
 	function updateSoundButton(){const button=$("sound-button");button.textContent=state.effectsEnabled?"♫":"♪";button.setAttribute("aria-pressed",String(state.effectsEnabled));button.setAttribute("aria-label",state.effectsEnabled?"Turn sound effects off":"Turn sound effects on");button.title=`Sound effects ${state.effectsEnabled?"on":"off"}`;}
-	$("play-button").addEventListener("click",()=>{startLevel(0);if(!localStorage.getItem("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>$("play-button").click());$("tutorial-start").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",()=>showScreen("how-screen"));$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
+	$("play-button").addEventListener("click",()=>{startLevel(0);if(!localStorage.getItem("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>{$("play-button").click();helpOpener=null;$($("tutorial-screen").classList.contains("is-visible")?"tutorial-start":"pause-button").focus();});$("tutorial-start").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",openHelp);$("help-hud-button").addEventListener("click",openHelp);$("pause-help-button").addEventListener("click",openHelp);$("help-close-button").addEventListener("click",closeHelp);$("how-screen").addEventListener("click",(event)=>{if(event.target===$("how-screen"))closeHelp();});$("how-screen").addEventListener("keydown",(event)=>{if(event.key!=="Tab")return;const buttons=$("how-screen").querySelectorAll("button:not([disabled])"),first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
 	document.querySelectorAll("[data-close]").forEach((button)=>button.addEventListener("click",()=>showScreen("menu-screen")));
 	$("pause-button").addEventListener("click",()=>showScreen("pause-screen"));$("resume-button").addEventListener("click",()=>showScreen("game-screen"));$("restart-button").addEventListener("click",()=>startLevel(state.level));$("return-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("restart-game-button").addEventListener("click",()=>startLevel(0));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
@@ -577,7 +592,7 @@
 	document.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => selectDifficulty(button.dataset.difficulty)));
 	selectDifficulty(initialDifficulty);
 	updateSoundButton();
-	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
+	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="how-screen")closeHelp();else if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
 	document.querySelectorAll("[data-control]").forEach((button)=>{const control=button.dataset.control;button.addEventListener("pointerdown",(event)=>{event.preventDefault();button.setPointerCapture(event.pointerId);state.touch[control]=true;});["pointerup","pointercancel","lostpointercapture"].forEach((name)=>button.addEventListener(name,()=>state.touch[control]=false));});
 	initAmbient();requestAnimationFrame(frame);
