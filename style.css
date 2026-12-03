@@ -50,3 +50,27 @@
 @media(max-width:460px){.menu-screen-premium .menu-copy{top:7%}.menu-screen-premium .menu-actions{margin-top:12px}.menu-screen-premium .primary-button{height:38px}.menu-screen-premium .button-row{gap:6px}.menu-screen-premium .secondary-button{padding:0 7px;gap:7px}}
 @media(max-height:560px) and (max-width:700px){.game-frame{aspect-ratio:16/9;max-height:calc(100vh - 100px);width:min(100%,calc((100vh - 100px)*1.7778));margin:auto}.menu-screen-premium .menu-copy{top:5%;left:7%;width:57%}.menu-screen-premium .menu-copy h1{font-size:clamp(30px,7vw,50px);margin:9px 0 8px}.menu-screen-premium .menu-subtitle{font-size:8px;line-height:1.45}.menu-screen-premium .menu-actions{width:min(230px,100%);margin-top:8px}.menu-screen-premium .primary-button{height:33px}.menu-screen-premium .secondary-button{height:30px}.menu-screen-premium .lower-row{margin-top:6px}.menu-screen-premium .menu-caption{bottom:2%;font-size:6px}}
 @media(prefers-reduced-motion:reduce){.menu-screen-premium,.menu-screen-premium .menu-copy,.menu-screen-premium .menu-copy h1>span:not(.title-period),.menu-atmosphere:before,.menu-atmosphere:after,.menu-warning-light,.overlay-screen.is-visible{animation:none!important}.menu-screen-premium .primary-button,.menu-screen-premium .secondary-button,.menu-screen-premium .text-button{transition:none}}
+
+.instructions-panel{width:min(560px,100%);max-height:calc(100% - 8px);overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#397e85 #0b171c}
+.instructions-panel .dialog-top{margin-bottom:8px}
+.instructions-panel h2{font-size:clamp(34px,5vw,39px);line-height:.84}
+.instructions-panel .dialog-intro{margin-top:7px}
+.mission-brief{margin-top:11px;padding:9px 12px;border:1px solid #28545a;background:linear-gradient(115deg,rgba(17,54,61,.64),rgba(9,24,30,.78));box-shadow:inset 3px 0 #46c9cc}
+.brief-heading{display:flex;align-items:center;gap:9px}
+.brief-mark{display:grid;place-items:center;width:22px;height:22px;border:1px solid #45858a;color:var(--cyan);font:600 9px var(--mono)}
+.brief-heading h3,.controls-heading{margin:0;color:#80dfe0;font:600 9px var(--mono);letter-spacing:1.35px}
+.mission-brief p{margin-top:6px;color:#c0cfca;font-size:8px;line-height:1.45}
+.controls-heading{margin-top:12px;color:#91aaa8}
+.guide-grid.controls-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:7px 0 8px}
+.controls-grid .control-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;min-width:0;min-height:58px;padding:6px 9px;border:1px solid #29444a;background:linear-gradient(145deg,rgba(15,35,42,.95),rgba(8,19,24,.94))}
+.controls-grid .control-card>strong{color:#e2eeea;font:600 9px var(--mono);letter-spacing:1px}
+.control-keys{display:flex;flex-wrap:wrap;gap:4px}
+.control-keys kbd{font-family:var(--mono);font-size:8px;color:var(--cyan);border:1px solid #45656a;background:#102127;padding:3px 5px}
+.controls-grid .control-card>span{grid-column:1/-1;color:#9eafaa;font-size:8px;line-height:1.35}
+.instructions-panel .guide-note{margin:0;padding:6px 10px;border-color:#28545a;background:rgba(13,36,41,.82)}
+.instructions-panel .guide-note>span{font-size:18px;color:var(--cyan)}
+.instructions-panel .guide-note p{font-size:8px;line-height:1.4;color:#bfd0cb}
+.instructions-panel .dialog-action{height:38px;margin-top:9px}
+@media(max-width:700px){.instructions-panel{padding:21px 22px 23px}.instructions-panel .mission-brief{margin-top:10px;padding:8px 11px}.instructions-panel .controls-heading{margin-top:11px}.instructions-panel .guide-grid.controls-grid{gap:6px;margin-top:7px}.controls-grid .control-card{min-height:56px;padding:6px 8px}.instructions-panel .dialog-action{margin-top:9px}}
+@media(max-width:460px){.instructions-panel{padding:17px 15px 19px}.instructions-panel .dialog-top{margin-bottom:10px}.instructions-panel h2{font-size:34px}.mission-brief p{font-size:8px}.guide-grid.controls-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.controls-grid .control-card{grid-template-columns:1fr;gap:5px}.controls-grid .control-card>span{font-size:7px}.control-keys kbd{font-size:7px;padding:3px 4px}}
+@media(max-height:560px){.instructions-panel{padding-top:15px;padding-bottom:15px}.instructions-panel .mission-brief{margin-top:10px;padding:8px 11px}.instructions-panel .mission-brief p{margin-top:6px}.instructions-panel .controls-heading{margin-top:11px}.instructions-panel .guide-grid.controls-grid{margin-bottom:8px}.controls-grid .control-card{min-height:54px;gap:4px;padding:6px 8px}.instructions-panel .dialog-action{height:34px;margin-top:8px}}
