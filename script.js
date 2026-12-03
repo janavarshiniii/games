@@ -21,7 +21,16 @@
 	};
 	const savedDifficulty = localStorage.getItem("cam-difficulty");
 	const initialDifficulty = Object.prototype.hasOwnProperty.call(difficulties, savedDifficulty) ? savedDifficulty : "medium";
-	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), difficulty: initialDifficulty, running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
+	function storedToggle(key, fallback) {
+		const stored = localStorage.getItem(key);
+		return stored === null ? fallback : stored === "true";
+	}
+	function storedRange(key, fallback, min, max) {
+		const raw = localStorage.getItem(key);
+		const stored = Number(raw);
+		return raw !== null && Number.isFinite(stored) ? Math.max(min, Math.min(max, stored)) : fallback;
+	}
+	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), difficulty: initialDifficulty, running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: storedToggle("cam-shake-enabled", true), animationsEnabled: storedToggle("cam-animations-enabled", true), volume: storedRange("cam-volume", 70, 0, 100), brightness: storedRange("cam-brightness", 100, 70, 130), musicEnabled: storedToggle("cam-music-enabled", true), effectsEnabled: storedToggle("cam-effects-enabled", true), footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
 	let helpReturnScreen = "menu-screen";
@@ -79,6 +88,27 @@
 		});
 		$("difficulty-summary").textContent = difficulties[difficulty].summary;
 		updateScoreboard();
+	}
+	function applyVolume() {
+		$("volume-slider").value = String(state.volume);
+		$("volume-value").textContent = `${state.volume}%`;
+		if (state.audio) state.audio.master.gain.setTargetAtTime(.075 * state.volume / 100, state.audio.ctx.currentTime, .06);
+	}
+	function applyBrightness() {
+		$("brightness-slider").value = String(state.brightness);
+		$("brightness-value").textContent = `${state.brightness}%`;
+		document.documentElement.style.setProperty("--game-brightness", `${state.brightness}%`);
+	}
+	function syncSettingToggles() {
+		[["music-toggle", "musicEnabled"], ["effects-toggle", "effectsEnabled"], ["shake-toggle", "shakeEnabled"], ["animations-toggle", "animationsEnabled"]].forEach(([id, key]) => {
+			$(id).classList.toggle("is-on", state[key]);
+			$(id).setAttribute("aria-checked", String(state[key]));
+		});
+		document.documentElement.classList.toggle("animations-disabled", !state.animationsEnabled);
+	}
+	function persistSetting(key) {
+		const storageKeys = { musicEnabled: "cam-music-enabled", effectsEnabled: "cam-effects-enabled", shakeEnabled: "cam-shake-enabled", animationsEnabled: "cam-animations-enabled" };
+		localStorage.setItem(storageKeys[key], String(state[key]));
 	}
 	function showScreen(id) {
 		if (id === "game-screen" && levelState && (!levelState.timerStarted || state.screen === "tutorial-screen")) {
@@ -276,7 +306,7 @@
 		if (!AudioContext) return;
 		if (!state.audio) {
 			const audio = new AudioContext();
-			const master = audio.createGain(); master.gain.value = 0.075; master.connect(audio.destination);
+			const master = audio.createGain(); master.gain.value = .075 * state.volume / 100; master.connect(audio.destination);
 			const low = audio.createOscillator(); low.type = "triangle"; low.frequency.value = 55;
 			const lowGain = audio.createGain(); lowGain.gain.value = state.musicEnabled ? .24 : 0; low.connect(lowGain); lowGain.connect(master); low.start();
 			const filter = audio.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 220;
@@ -327,7 +357,7 @@
 		}
 		// Mine struts and hanging work lights give the parallax layers a readable scale.
 		for(let x=25;x<W+50;x+=170){const sx=x-(state.camera*.48%170);ctx.fillStyle="#39494a";ctx.fillRect(sx,70,7,358);ctx.fillRect(sx-9,94,26,6);ctx.fillStyle="#d29a4d";ctx.fillRect(sx+7,98,4,4);ctx.fillStyle="#62c8c0";ctx.globalAlpha=.58+.2*Math.sin(state.time*.002+x);ctx.fillRect(sx+3,103,10,2);ctx.globalAlpha=1;}
-		for(const particle of state.ambient){if(!state.paused){particle.x-=particle.speed;particle.y+=Math.sin(state.time*.001+particle.phase)*.12;if(particle.x<0){particle.x=W;particle.y=Math.random()*H;}}ctx.fillStyle=particle.color;ctx.globalAlpha=particle.alpha;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);ctx.globalAlpha=1;}
+		if(state.animationsEnabled)for(const particle of state.ambient){if(!state.paused){particle.x-=particle.speed;particle.y+=Math.sin(state.time*.001+particle.phase)*.12;if(particle.x<0){particle.x=W;particle.y=Math.random()*H;}}ctx.fillStyle=particle.color;ctx.globalAlpha=particle.alpha;ctx.fillRect(particle.x,particle.y,particle.size,particle.size);ctx.globalAlpha=1;}
 	}
 	function drawPlatform(x,y,w,h){ctx.fillStyle="#567067";ctx.fillRect(x,y,w,h);ctx.fillStyle="#9a9d77";ctx.fillRect(x,y,w,3);ctx.fillStyle="#354c47";ctx.fillRect(x,y+5,w,h-5);ctx.fillStyle="#1a3030";for(let i=8;i<w;i+=24)ctx.fillRect(x+i,y+8,7,3);}
 	function drawWorld(){
@@ -364,7 +394,7 @@
 		drawLift(data.exit-cam,382,missionComplete(state.level));
 		for(const hazard of levelState.hazards){const sx=hazard.x-cam;if(sx<-60||sx>W+60)continue;drawOre(hazard,sx);}
 		drawPlayer(player.x-cam,player.y);
-		for(let i=state.particles.length-1;i>=0;i--){const p=state.particles[i];if(!state.paused){p.x+=p.vx;p.y+=p.vy;p.life--;}ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.fillRect(p.x-cam,p.y,p.size,p.size);ctx.globalAlpha=1;if(!state.paused&&p.life<=0)state.particles.splice(i,1);}
+		if(state.animationsEnabled)for(let i=state.particles.length-1;i>=0;i--){const p=state.particles[i];if(!state.paused){p.x+=p.vx;p.y+=p.vy;p.life--;}ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.fillRect(p.x-cam,p.y,p.size,p.size);ctx.globalAlpha=1;if(!state.paused&&p.life<=0)state.particles.splice(i,1);}
 	}
 	function drawMagneticCrystal(x,y,collected,index){
 		if(collected)return;const bob=Math.sin(state.time*.004+index*2)*5;ctx.globalAlpha=.16;ctx.fillStyle="#45d2ec";ctx.fillRect(x-16,y-22+bob,32,31);ctx.globalAlpha=1;ctx.fillStyle="#24607a";ctx.beginPath();ctx.moveTo(x,y-24+bob);ctx.lineTo(x+10,y-9+bob);ctx.lineTo(x+5,y+7+bob);ctx.lineTo(x-7,y+6+bob);ctx.lineTo(x-11,y-10+bob);ctx.closePath();ctx.fill();ctx.fillStyle="#63eff5";ctx.beginPath();ctx.moveTo(x,y-21+bob);ctx.lineTo(x+4,y-8+bob);ctx.lineTo(x+1,y+1+bob);ctx.lineTo(x-3,y-7+bob);ctx.closePath();ctx.fill();ctx.fillStyle="#dcffff";ctx.fillRect(x-1,y-17+bob,2,8);
@@ -419,10 +449,10 @@
 	function drawLift(x,y,ready){ctx.fillStyle="#293d3d";ctx.fillRect(x-23,y-43,46,47);ctx.fillStyle="#819189";ctx.fillRect(x-19,y-40,38,3);ctx.fillStyle=ready?"#245653":"#202f31";ctx.fillRect(x-15,y-35,30,30);ctx.fillStyle=ready?"#62e8e4":"#526765";ctx.fillRect(x-10,y-31,20,2);ctx.fillRect(x-10,y-4,20,2);ctx.fillStyle=ready?"#d7ad60":"#6c7770";ctx.fillRect(x+12,y-19,2,5);ctx.fillStyle="#a19166";ctx.fillRect(x-25,y+4,50,5);if(ready){ctx.globalAlpha=.15+.1*Math.sin(state.time*.006);ctx.fillStyle="#50e3dc";ctx.fillRect(x-19,y-44,38,49);ctx.globalAlpha=1;}}
 	function drawOre(hazard,x){const glow=hazard.active?"#df9654":hazard.warning?"#e7bd69":"#8d6260";ctx.globalAlpha=hazard.active?.75:hazard.warning?.62:.4;ctx.fillStyle=glow;ctx.fillRect(x-6,400,hazard.w+12,32);ctx.globalAlpha=1;ctx.fillStyle="#343c3a";ctx.fillRect(x,407,hazard.w,hazard.h-5);ctx.fillStyle=hazard.active?"#f0aa61":hazard.warning?"#e7bd69":"#59625d";ctx.fillRect(x+4,402,7,4);ctx.fillRect(x+hazard.w-12,404,8,5);ctx.fillStyle="#273432";ctx.fillRect(x+8,411,hazard.w-16,9);if(hazard.active||hazard.warning){ctx.globalAlpha=.7;ctx.fillStyle=hazard.active?"#fdad5d":"#ffe0a2";ctx.fillRect(x+hazard.w/2-2,412,5,5);ctx.globalAlpha=1;}}
 	function drawPlayer(x,y){if(player.invulnerable>0&&Math.floor(state.time/75)%2===0)return;const d=1;ctx.fillStyle="#171f20";ctx.fillRect(x+5,y+29,6,5);ctx.fillRect(x+14,y+29,6,5);ctx.fillStyle="#37494a";ctx.fillRect(x+4,y+12,15,17);ctx.fillStyle="#4f99b5";ctx.fillRect(x+7,y+14,11,8);ctx.fillStyle="#67e7df";ctx.fillRect(x+8,y+15,8,3);ctx.fillStyle="#d49a61";ctx.fillRect(x+7,y+3,12,11);ctx.fillStyle="#2b3433";ctx.fillRect(x+5,y+2,15,4);ctx.fillStyle="#e4c69b";ctx.fillRect(x+(player.facing>0?16:7),y+7,2,2);ctx.fillStyle="#77918c";ctx.fillRect(x+2,y+16,4,10);ctx.fillStyle="#e6b365";ctx.fillRect(x+(player.facing>0?19:1),y+19,4,3);ctx.fillRect(x+8,y+30,5,4);ctx.fillRect(x+15,y+30,5,4);}
-	function burst(x,y,color,count=9){for(let i=0;i<count;i++){const angle=Math.random()*Math.PI*2,speed=.6+Math.random()*2.2;state.particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-1,life:18+Math.random()*20,max:38,size:2+Math.random()*3,color});}}
+	function burst(x,y,color,count=9){if(!state.animationsEnabled)return;for(let i=0;i<count;i++){const angle=Math.random()*Math.PI*2,speed=.6+Math.random()*2.2;state.particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-1,life:18+Math.random()*20,max:38,size:2+Math.random()*3,color});}}
 
 	function update(dt){
-		state.time+=dt;const data=levelData[state.level],now=performance.now(),elapsed=(now-levelState.startTime)/1000,timerElapsed=(now-levelState.timerStartTime)/1000;
+		if(state.animationsEnabled)state.time+=dt;const data=levelData[state.level],now=performance.now(),elapsed=(now-levelState.startTime)/1000,timerElapsed=(now-levelState.timerStartTime)/1000;
 		if(timerElapsed>=levelState.timeLimit){
 			$("gameover-copy").textContent=`SHIFT TIME EXPIRED. Retry this sector or restart the level to begin a fresh ${difficulties[state.difficulty].label.toLowerCase()} shift.`;
 			sound("hurt");showScreen("gameover-screen");return;
@@ -579,19 +609,22 @@
 		$("result-button").innerHTML='<span>CONTINUE</span><span class="button-arrow">↗</span>';
 		$("result-button").onclick=()=>startLevel(state.level+1);showScreen("result-screen");
 	}
-	function render(){ctx.save();if(!state.paused&&state.shake>0&&state.shakeEnabled)ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);drawBackground();if(["game-screen","pause-screen","result-screen","victory-screen","gameover-screen"].includes(state.screen)&&levelState)drawWorld();ctx.restore();}
-	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else if(!state.paused){state.time+=dt*1000;if(state.screen==="menu-screen")state.camera+=dt*9;}render();requestAnimationFrame(frame);}
+	function render(){ctx.save();if(state.animationsEnabled&&!state.paused&&state.shake>0&&state.shakeEnabled)ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);drawBackground();if(["game-screen","pause-screen","result-screen","victory-screen","gameover-screen"].includes(state.screen)&&levelState)drawWorld();ctx.restore();}
+	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else if(!state.paused){if(state.animationsEnabled)state.time+=dt*1000;if(state.screen==="menu-screen"&&state.animationsEnabled)state.camera+=dt*9;}render();requestAnimationFrame(frame);}
 
 	function initAmbient(){state.ambient=Array.from({length:42},(_,i)=>({x:Math.random()*W,y:Math.random()*H,size:Math.random()<.2?2:1,speed:.08+Math.random()*.28,alpha:.12+Math.random()*.35,phase:i,color:Math.random()<.25?"#61dfd6":"#d4ba81"}));}
-	function toggleSetting(button,key){state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));if(key==="musicEnabled"&&state.audio){const gain=state.musicEnabled?.22:0;state.audio.lowGain.gain.setTargetAtTime(gain,state.audio.ctx.currentTime,.08);state.audio.noiseGain.gain.setTargetAtTime(state.musicEnabled?.18:0,state.audio.ctx.currentTime,.08);}if(state[key]&&(key==="musicEnabled"||key==="effectsEnabled"))ensureAudio();}
+	function toggleSetting(button,key){state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));persistSetting(key);if(key==="animationsEnabled"){document.documentElement.classList.toggle("animations-disabled",!state.animationsEnabled);if(!state.animationsEnabled)state.particles.length=0;}if(key==="musicEnabled"&&state.audio){const gain=state.musicEnabled?.22:0;state.audio.lowGain.gain.setTargetAtTime(gain,state.audio.ctx.currentTime,.08);state.audio.noiseGain.gain.setTargetAtTime(state.musicEnabled?.18:0,state.audio.ctx.currentTime,.08);}if(state[key]&&(key==="musicEnabled"||key==="effectsEnabled"))ensureAudio();updateSoundButton();}
 	function updateSoundButton(){const button=$("sound-button");button.textContent=state.effectsEnabled?"♫":"♪";button.setAttribute("aria-pressed",String(state.effectsEnabled));button.setAttribute("aria-label",state.effectsEnabled?"Turn sound effects off":"Turn sound effects on");button.title=`Sound effects ${state.effectsEnabled?"on":"off"}`;}
 	$("play-button").addEventListener("click",()=>{startLevel(0);if(!localStorage.getItem("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>{$("play-button").click();helpOpener=null;$($("tutorial-screen").classList.contains("is-visible")?"tutorial-start":"pause-button").focus();});$("tutorial-start").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",openHelp);$("help-hud-button").addEventListener("click",openHelp);$("pause-help-button").addEventListener("click",openHelp);$("help-close-button").addEventListener("click",closeHelp);$("how-screen").addEventListener("click",(event)=>{if(event.target===$("how-screen"))closeHelp();});$("how-screen").addEventListener("keydown",(event)=>{if(event.key!=="Tab")return;const buttons=$("how-screen").querySelectorAll("button:not([disabled])"),first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
 	document.querySelectorAll("[data-close]").forEach((button)=>button.addEventListener("click",()=>showScreen("menu-screen")));
 	$("pause-button").addEventListener("click",()=>showScreen("pause-screen"));$("resume-button").addEventListener("click",()=>showScreen("game-screen"));$("restart-button").addEventListener("click",()=>startLevel(state.level));$("return-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("restart-game-button").addEventListener("click",()=>startLevel(0));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
-	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("sound-button").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));
+	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("sound-button").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));$("animations-toggle").addEventListener("click",()=>toggleSetting($("animations-toggle"),"animationsEnabled"));
+	$("volume-slider").addEventListener("input",()=>{state.volume=Number($("volume-slider").value);localStorage.setItem("cam-volume",String(state.volume));applyVolume();});
+	$("brightness-slider").addEventListener("input",()=>{state.brightness=Number($("brightness-slider").value);localStorage.setItem("cam-brightness",String(state.brightness));applyBrightness();});
 	document.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => selectDifficulty(button.dataset.difficulty)));
 	selectDifficulty(initialDifficulty);
+	applyVolume();applyBrightness();syncSettingToggles();
 	updateSoundButton();
 	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="how-screen")closeHelp();else if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
