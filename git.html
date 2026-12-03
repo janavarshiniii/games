@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#071116">
+	<title>Cobalt Autoclave Mechanic</title>
+	<link rel="preconnect" href="https://fonts.googleapis.com">
+	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+	<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<main class="game-shell" aria-label="Cobalt Autoclave Mechanic game">
+		<header class="topbar">
+			<a class="wordmark" href="#" aria-label="Cobalt Autoclave Mechanic home" id="home-button"><span class="mark-icon">CA</span><span>DEEP<span class="wordmark-accent">CORE</span> / 09</span></a>
+			<div class="topbar-right"><span class="status-light"></span><span id="header-status">MINE NETWORK ONLINE</span><button class="icon-button" id="sound-button" aria-label="Toggle sound" title="Toggle sound">♫</button></div>
+		</header>
+
+		<section class="game-frame" aria-label="Game viewport">
+			<canvas id="game-canvas" width="960" height="540" aria-label="Side-scrolling cobalt mine game"></canvas>
+			<div class="scanline" aria-hidden="true"></div>
+
+			<section class="screen menu-screen is-visible" id="menu-screen" aria-labelledby="game-title">
+				<div class="menu-copy">
+					<div class="eyebrow"><span class="eyebrow-line"></span>ABYSSAL EXTRACTION DIVISION <span class="eyebrow-code">[ SECTOR 09 ]</span></div>
+					<h1 id="game-title">COBALT<br><span>AUTOCLAVE</span><br>MECHANIC<span class="title-period">.</span></h1>
+					<p class="menu-subtitle">The deep is under pressure.<br>Keep the colony breathing.</p>
+					<div class="menu-actions">
+						<button class="primary-button" id="play-button"><span class="button-icon">▶</span><span>BEGIN SHIFT</span><span class="button-arrow">↗</span></button>
+						<div class="button-row"><button class="secondary-button" id="levels-button"><span>▦</span> LEVELS</button><button class="secondary-button" id="how-button"><span>⌘</span> FIELD GUIDE</button></div>
+						<div class="button-row lower-row"><button class="text-button" id="settings-button">SETTINGS <span>↗</span></button><button class="text-button" id="exit-button">END SHIFT <span>⏻</span></button></div>
+					</div>
+				</div>
+				<div class="menu-caption"><span>PRESSURE IS A PRIVILEGE.</span><span>EST. 2149 — BELOW THE CRUST</span></div>
+				<div class="version-tag">CAM / BUILD 1.09.04</div>
+			</section>
+
+			<section class="screen game-screen" id="game-screen" aria-label="Active mission">
+				<div class="hud-top">
+					<div class="hud-level"><span class="hud-kicker">ACTIVE DEPTH</span><strong id="hud-level">01</strong><span class="hud-divider"></span><span id="hud-name">THE DESCENT</span></div>
+					<div class="hud-objective"><span class="hud-kicker">SHIFT DIRECTIVE</span><strong id="hud-objective">Prime the pressure valve</strong><small id="mission-detail"></small></div>
+					<div class="hud-right"><span class="oxygen-label">O₂</span><div class="oxygen-meter"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><button id="pause-button" class="hud-icon" aria-label="Pause game" title="Pause">Ⅱ</button></div>
+				</div>
+				<div class="pressure-panel" id="pressure-panel" aria-live="polite"><div class="pressure-heading"><span>ARRAY PRESSURE</span><strong id="pressure-label">LOW</strong></div><div class="pressure-zones"><span>LOW</span><span>SAFE</span><span>HIGH</span></div><div class="pressure-meter" id="pressure-meter"><i id="pressure-needle"></i></div><div class="pressure-hold"><span>SAFE HOLD</span><strong id="pressure-hold">0.0 / 4.5s</strong></div><div class="pressure-progress"><i id="pressure-progress-bar"></i></div><div class="tray-progress" id="tray-progress"></div></div>
+				<div class="hud-bottom"><div class="interaction-prompt" id="interaction-prompt" aria-live="polite"></div><div class="mission-progress" id="mission-progress"></div><div class="controls-hint"><kbd>A</kbd><kbd>D</kbd> MOVE <kbd>SPACE</kbd> JUMP <kbd>E</kbd> INTERACT</div></div>
+				<div class="touch-controls" aria-label="Touch controls"><button data-control="left" aria-label="Move left">←</button><button data-control="right" aria-label="Move right">→</button><button data-control="jump" aria-label="Jump">↑</button><button data-control="interact" aria-label="Interact">E</button></div>
+			</section>
+
+			<section class="screen overlay-screen" id="levels-screen" aria-labelledby="levels-title"><div class="dialog-panel"><div class="dialog-top"><span class="eyebrow">MISSION ARCHIVE / 09</span><button class="close-button" data-close aria-label="Close">×</button></div><h2 id="levels-title">SELECT A<br><span>DESCENT.</span></h2><p class="dialog-intro">Choose an authorized mine sector.</p><div class="level-list" id="level-list"></div></div></section>
+			<section class="screen overlay-screen" id="how-screen" aria-labelledby="guide-title"><div class="dialog-panel guide-panel"><div class="dialog-top"><span class="eyebrow">MECHANIC'S FIELD NOTES</span><button class="close-button" data-close aria-label="Close">×</button></div><h2 id="guide-title">KEEP YOUR<br><span>HEAD CLEAR.</span></h2><p class="dialog-intro">The mine is old. The pressure is not.</p><div class="guide-grid"><div><kbd>A</kbd><kbd>D</kbd><span>Move through the mine</span></div><div><kbd>SPACE</kbd><span>Jump gaps and ore</span></div><div><kbd>E</kbd><span>Prime valves & sterilize trays</span></div><div><kbd>ESC</kbd><span>Pause the current shift</span></div></div><div class="warning-note"><span>!</span><p>Magnetic ore pulses pull hard. Keep moving when the cobalt starts to glow.</p></div><button class="primary-button dialog-action" data-close><span>UNDERSTOOD</span><span class="button-arrow">↗</span></button></div></section>
+			<section class="screen overlay-screen" id="tutorial-screen" aria-labelledby="tutorial-title"><div class="dialog-panel guide-panel"><div class="dialog-top"><span class="eyebrow">FIRST DESCENT / FIELD BRIEFING</span><button class="close-button" id="tutorial-skip" aria-label="Dismiss tutorial">×</button></div><h2 id="tutorial-title">ONE SHIFT AT<br><span>A TIME.</span></h2><div class="guide-grid"><div><kbd>A</kbd><kbd>D</kbd><span>Move and explore</span></div><div><kbd>SPACE</kbd><span>Jump gaps and ore</span></div><div><kbd>E</kbd><span>Use the nearby service panel</span></div><div><kbd>ESC</kbd><span>Pause or resume the shift</span></div></div><div class="warning-note"><span>!</span><p>Amber lights warn of steam and magnetic surges. Cyan marks a safe crossing window.</p></div><button class="primary-button dialog-action" id="tutorial-start">START EXPLORING<span class="button-arrow">↗</span></button></div></section>
+			<section class="screen overlay-screen" id="settings-screen" aria-labelledby="settings-title"><div class="dialog-panel settings-panel"><div class="dialog-top"><span class="eyebrow">SYSTEM CONFIGURATION</span><button class="close-button" data-close aria-label="Close">×</button></div><h2 id="settings-title">TUNE YOUR<br><span>RIG.</span></h2><div class="setting-row"><div><strong>Background music</strong><small>Ambient mine score</small></div><button class="toggle-button is-on" id="music-toggle" role="switch" aria-checked="true"><span></span></button></div><div class="setting-row"><div><strong>Sound effects</strong><small>Movement, machines and warnings</small></div><button class="toggle-button is-on" id="effects-toggle" role="switch" aria-checked="true"><span></span></button></div><div class="setting-row"><div><strong>Screen shake</strong><small>Magnetic surge impact</small></div><button class="toggle-button is-on" id="shake-toggle" role="switch" aria-checked="true"><span></span></button></div><button class="primary-button dialog-action" data-close><span>APPLY SETTINGS</span><span class="button-arrow">↗</span></button></div></section>
+			<section class="screen overlay-screen" id="pause-screen" aria-labelledby="pause-title"><div class="dialog-panel pause-panel"><div class="eyebrow">SHIFT SUSPENDED</div><h2 id="pause-title">TAKE A<br><span>BREATHER.</span></h2><button class="primary-button dialog-action" id="resume-button"><span>RESUME SHIFT</span><span class="button-arrow">↗</span></button><button class="secondary-button panel-button" id="restart-button">↻ &nbsp; RESTART LEVEL</button><button class="text-button menu-return" id="return-menu-button">RETURN TO MAIN MENU <span>↗</span></button></div></section>
+			<section class="screen overlay-screen" id="result-screen" aria-live="polite"><div class="dialog-panel result-panel"><div class="eyebrow" id="result-kicker">SHIFT REPORT / COMPLETE</div><h2 id="result-title">SECTOR<br><span>STABLE.</span></h2><p class="dialog-intro" id="result-copy">Pressure is holding. The colony lives another day.</p><div class="result-stats" id="result-stats"></div><button class="primary-button dialog-action" id="result-button"><span>CONTINUE</span><span class="button-arrow">↗</span></button></div></section>
+			<section class="screen overlay-screen" id="gameover-screen" aria-labelledby="gameover-title"><div class="dialog-panel result-panel"><div class="eyebrow">SHIFT REPORT / FAILED</div><h2 id="gameover-title">RIG<br><span>DOWN.</span></h2><p class="dialog-intro">Three strikes. Your secured checkpoint is still available.</p><button class="primary-button dialog-action" id="checkpoint-retry-button">RETRY CHECKPOINT<span class="button-arrow">↗</span></button><button class="secondary-button panel-button" id="level-restart-button">↻ &nbsp; RESTART LEVEL</button><button class="text-button menu-return" id="gameover-menu-button">RETURN TO MAIN MENU <span>↗</span></button></div></section>
+			<section class="screen overlay-screen" id="victory-screen" aria-labelledby="victory-title"><div class="dialog-panel result-panel victory-panel"><div class="eyebrow">FINAL SHIFT REPORT / COMPLETE</div><h2 id="victory-title">MISSION<br><span>COMPLETED.</span></h2><p class="dialog-intro">The central autoclave is steady. The deep can wait another day.</p><div class="result-stats" id="victory-stats"></div><button class="primary-button dialog-action" id="play-again-button">PLAY AGAIN<span class="button-arrow">↗</span></button><button class="text-button menu-return" id="victory-menu-button">MAIN MENU <span>↗</span></button></div></section>
+			<div class="toast" id="toast" role="status" aria-live="polite"></div>
+		</section>
+		<footer class="site-footer"><span>AN ABYSSAL EXTRACTION DIVISION FIELD SIMULATION</span><span>THERE IS NO SKY DOWN HERE <i>✳</i></span></footer>
+	</main>
+	<script src="script.js"></script>
+</body>
+</html>
