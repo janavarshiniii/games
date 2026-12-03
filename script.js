@@ -14,7 +14,14 @@
 		{ name: "THE PRESSURE CORE", subtitle: "Autoclave Hall / 04", width: 2380, valve: [800,410], tray: [2120,410], exit: 2295, valves: [380,800,1220,1640], machines: [1800,1940,2080], trays: [1870,2010,2170], checkpoints: [0,960,1600], gaps: [[682,742],[1020,1084],[1492,1550],[1700,1750]], movers: [{platform:3,range:17,speed:1.15},{platform:7,range:14,speed:1.35}], platforms: [[210,350,105,14],[380,292,110,14],[565,345,112,14],[765,278,115,14],[960,340,110,14],[1155,285,115,14],[1360,345,110,14],[1555,275,115,14],[1755,340,110,14],[1950,290,112,14]], hazards: [[690,420,42,28,"ore"],[1065,420,40,28,"ore"],[1450,420,44,28,"ore"]], pulse: 2 },
 		{ name: "THE COBALT CORE", subtitle: "Central Array / 05", width: 2580, valve: [760,410], array: 2390, tray: [2260,410], trays: [2260], exit: 2500, nodes: [560,1180,1840], crystals: [300,900,1530], valves: [760,1320,1780,2060], checkpoints: [0,900,1580,2100], gaps: [[830,892],[1135,1197],[1464,1527],[1960,2024],[2310,2375]], barriers: [{x:990,color:"#e16e5b",nodes:1,offset:1.1},{x:1580,color:"#efb04d",nodes:2,offset:4.7},{x:2180,color:"#62e8e4",nodes:3,offset:8.2}], movers: [{platform:2,range:17,speed:1.4,phase:.7},{platform:5,range:22,speed:1.2,phase:2.1},{platform:8,range:17,speed:1.55,phase:4.2},{platform:10,range:20,speed:1.15,phase:5.5}], platforms: [[210,340,100,14],[375,275,110,14],[560,335,105,14],[740,265,105,14],[925,330,105,14],[1110,270,105,14],[1300,335,105,14],[1490,260,110,14],[1685,330,110,14],[1875,270,105,14],[2060,335,110,14],[2250,275,110,14]], hazards: [[650,420,42,28,"ore"],[1015,420,44,28,"ore"],[1380,420,46,28,"ore"],[1770,420,42,28,"ore"],[2140,420,46,28,"ore"]], pulse: 3, tremors: true }
 	];
-	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
+	const difficulties = {
+		easy: { label: "EASY", timeLimit: 360, scoreMultiplier: .75, pressureMin: 38, pressureMax: 70, pressureHoldSeconds: 3.5, trayWindows: [[.45,.9],[.45,.9],[.45,.9]], summary: "6:00 TIME · WIDE TIMING WINDOWS · 0.75× SCORE" },
+		medium: { label: "MEDIUM", timeLimit: 300, scoreMultiplier: 1, pressureMin: 46, pressureMax: 64, pressureHoldSeconds: 4.5, trayWindows: [[.58,.82],[.62,.82],[.55,.75]], summary: "5:00 TIME · STANDARD TASK TIMING · 1× SCORE" },
+		hard: { label: "HARD", timeLimit: 240, scoreMultiplier: 1.5, pressureMin: 50, pressureMax: 58, pressureHoldSeconds: 1.8, trayWindows: [[.68,.74],[.7,.76],[.66,.72]], summary: "4:00 TIME · PRECISION TASK TIMING · 1.5× SCORE" }
+	};
+	const savedDifficulty = localStorage.getItem("cam-difficulty");
+	const initialDifficulty = Object.prototype.hasOwnProperty.call(difficulties, savedDifficulty) ? savedDifficulty : "medium";
+	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), difficulty: initialDifficulty, running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
 
@@ -22,9 +29,11 @@
 		$("current-score").textContent = state.score.toLocaleString();
 		$("high-score").textContent = state.highScore.toLocaleString();
 		$("completed-tasks").textContent = String(state.completedTasks);
+		$("active-difficulty").textContent = difficulties[state.difficulty].label;
+		$("shift-time").textContent = levelState ? formatTime(levelState.timeLimit - (levelState.timerStarted ? (performance.now() - levelState.timerStartTime) / 1000 : 0)) : "--:--";
 	}
 	function awardScore(points) {
-		state.score += points;
+		state.score += Math.round(points * difficulties[state.difficulty].scoreMultiplier);
 		if (state.score > state.highScore) {
 			state.highScore = state.score;
 			localStorage.setItem("cam-high-score", String(state.highScore));
@@ -35,13 +44,56 @@
 		state.completedTasks++;
 		awardScore(points);
 	}
+	function pressureIsSafe(pressure) {
+		const difficulty = difficulties[state.difficulty];
+		return pressure >= difficulty.pressureMin && pressure <= difficulty.pressureMax;
+	}
+	function pressureStatus(pressure) {
+		const difficulty = difficulties[state.difficulty];
+		return pressure < difficulty.pressureMin ? "LOW" : pressure > difficulty.pressureMax ? "HIGH" : "SAFE";
+	}
+	function pressureHoldTarget() {
+		return difficulties[state.difficulty].pressureHoldSeconds + (state.level === 4 ? .5 : 0);
+	}
+	function syncPressureZones() {
+		const { pressureMin, pressureMax } = difficulties[state.difficulty];
+		$("pressure-zones").style.gridTemplateColumns = `${pressureMin}fr ${pressureMax - pressureMin}fr ${100 - pressureMax}fr`;
+		$("pressure-meter").style.background = `linear-gradient(90deg,#9a5142 0 ${pressureMin}%,#328c80 ${pressureMin}% ${pressureMax}%,#9a5142 ${pressureMax}% 100%)`;
+	}
+	function trayTimingIsSafe(index, progress) {
+		const [start, end] = difficulties[state.difficulty].trayWindows[index] || difficulties[state.difficulty].trayWindows[0];
+		return progress >= start && progress <= end;
+	}
+	function formatTime(seconds) {
+		const remaining = Math.max(0, Math.ceil(seconds));
+		return `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
+	}
+	function selectDifficulty(difficulty) {
+		if (!Object.prototype.hasOwnProperty.call(difficulties, difficulty)) return;
+		state.difficulty = difficulty;
+		localStorage.setItem("cam-difficulty", difficulty);
+		document.querySelectorAll("[data-difficulty]").forEach((button) => {
+			button.setAttribute("aria-pressed", String(button.dataset.difficulty === difficulty));
+		});
+		$("difficulty-summary").textContent = difficulties[difficulty].summary;
+		updateScoreboard();
+	}
 	function showScreen(id) {
+		if (id === "game-screen" && levelState && (!levelState.timerStarted || state.screen === "tutorial-screen")) {
+			levelState.startTime = performance.now();
+			levelState.timerStartTime = levelState.startTime;
+			levelState.timerStarted = true;
+		}
 		if (id === "pause-screen" && !state.paused) {
 			state.pauseStarted = performance.now();
 			state.keys = {};
 			state.touch = {};
 		} else if (state.paused && id !== "pause-screen") {
-			if (levelState && state.pauseStarted !== null) levelState.startTime += performance.now() - state.pauseStarted;
+			if (levelState && state.pauseStarted !== null) {
+				const pauseDuration = performance.now() - state.pauseStarted;
+				levelState.startTime += pauseDuration;
+				levelState.timerStartTime += pauseDuration;
+			}
 			state.pauseStarted = null;
 		}
 		screens.forEach((screen) => screen.classList.toggle("is-visible", screen.id === id));
@@ -51,11 +103,13 @@
 	}
 	function makeLevelState(index) {
 		const data = levelData[index];
-		return { valve: false, tray: false, valves: (data.valves || []).map(() => false), machines: (data.machines || []).map(() => false), trays: (data.trays || []).map(() => false), stabilized: false, pressure: 12, pressureBand: "LOW", stable: 0, pressureAttempt: 0, pressureStarted: null, autoclaves: (data.autoclaves || []).map(() => false), nodes: (data.nodes || []).map(() => false), crystals: (data.crystals || []).map((x) => ({ x, collected: false })), autoclave: false, process: null, movers: (data.movers || []).map((mover) => ({ ...mover, offset: 0, tremorBlend: 0 })), barrierPhases: [], ventPhases: [], tremor: { mode: "idle", timer: 7, remaining: 0 }, checkpoint: 0, hudTimer: 0, lastWarning: 0, hazards: data.hazards.map(([x,y,w,h,type],i) => ({x,y,w,h,type,phase:i*2.7,active:false,warning:false})), pulse: 0, startTime: performance.now(), hits: 0 };
+		const startTime = performance.now();
+		return { valve: false, tray: false, valves: (data.valves || []).map(() => false), machines: (data.machines || []).map(() => false), trays: (data.trays || []).map(() => false), stabilized: false, pressure: 12, pressureBand: "LOW", stable: 0, pressureAttempt: 0, pressureStarted: null, autoclaves: (data.autoclaves || []).map(() => false), nodes: (data.nodes || []).map(() => false), crystals: (data.crystals || []).map((x) => ({ x, collected: false })), autoclave: false, process: null, movers: (data.movers || []).map((mover) => ({ ...mover, offset: 0, tremorBlend: 0 })), barrierPhases: [], ventPhases: [], tremor: { mode: "idle", timer: 7, remaining: 0 }, checkpoint: 0, hudTimer: 0, lastWarning: 0, hazards: data.hazards.map(([x,y,w,h,type],i) => ({x,y,w,h,type,phase:i*2.7,active:false,warning:false})), pulse: 0, startTime, timerStartTime: startTime, timerStarted: false, timeLimit: difficulties[state.difficulty].timeLimit, hits: 0 };
 	}
 	function startLevel(index) {
 		if (index >= state.unlocked) { toast("SECTOR LOCKED — COMPLETE THE PRIOR DESCENT"); return; }
 		if (index === 0) { state.campaignCrystals = 0; state.score = 0; state.completedTasks = 0; updateScoreboard(); }
+		$("gameover-copy").textContent = "Three strikes. Your secured checkpoint is still available.";
 		state.level = index;
 		state.pauseStarted = null;
 		levelState = makeLevelState(index);
@@ -86,9 +140,11 @@
 			return;
 		}
 		if (state.level === 4) {
+			syncPressureZones();
 			const crystalCount = levelState.crystals.filter((crystal) => crystal.collected).length;
 			const nodeCount = levelState.nodes.filter(Boolean).length;
 			const valveCount = levelState.valves.filter(Boolean).length;
+			const holdTarget = pressureHoldTarget(), pressureLabel = pressureStatus(levelState.pressure);
 			const phase = data.barriers.map((barrier) => barrierState(barrier, (performance.now() - levelState.startTime) / 1000)).find((barrier, index) => nodeCount < data.barriers[index].nodes || barrier.label !== "CYAN") || { label: "CYAN", remaining: 0 };
 			let objective = "Reach the extraction lift";
 			if (nodeCount < 3) objective = crystalCount <= nodeCount ? `Recover core crystal ${nodeCount + 1} of 3` : `Restore energy node ${nodeCount + 1} of 3`;
@@ -100,40 +156,39 @@
 			$("mission-detail").textContent = `CRYSTALS ${crystalCount}/3 · NODES ${nodeCount}/3 · VALVES ${valveCount}/4 · GATE ${phase.label} ${phase.remaining.toFixed(1)}s`;
 			const panelActive = nodeCount === 3 && valveCount > 0;
 			$("pressure-panel").classList.toggle("is-active", panelActive);
-			const pressureLabel = levelState.pressure < 46 ? "LOW" : levelState.pressure > 64 ? "HIGH" : "SAFE";
 			$("pressure-label").textContent = pressureLabel;
 			$("pressure-label").className = pressureLabel === "SAFE" ? "is-safe" : pressureLabel === "HIGH" ? "is-high" : "";
 			$("pressure-meter").classList.toggle("is-low", pressureLabel === "LOW");
 			$("pressure-meter").classList.toggle("is-high", pressureLabel === "HIGH");
 			$("pressure-needle").style.left = `${Math.max(1, Math.min(97, levelState.pressure))}%`;
-			$("pressure-hold").textContent = `${levelState.stable.toFixed(1)} / 5.0s`;
-			$("pressure-progress-bar").style.width = `${Math.min(100, levelState.stable / 5 * 100)}%`;
+			$("pressure-hold").textContent = `${levelState.stable.toFixed(1)} / ${holdTarget.toFixed(1)}s`;
+			$("pressure-progress-bar").style.width = `${Math.min(100, levelState.stable / holdTarget * 100)}%`;
 			const processProgress = levelState.process?.progress || 0, trayDone = Boolean(levelState.trays[0]);
 			$("tray-progress").innerHTML = `<div class="tray-row${trayDone ? " done" : ""}"><span>CORE TRAY</span><div class="tray-track"><i style="width:${trayDone ? 100 : processProgress * 100}%"></i></div><strong>${trayDone ? "DONE" : levelState.process ? "RUN" : levelState.stabilized ? "READY" : "SEALED"}</strong></div>`;
 			$("hud-name").textContent = data.name;
 			return;
 		}
 		if (state.level === 3) {
+			syncPressureZones();
 			const valveCount = levelState.valves.filter(Boolean).length;
 			const trayCount = levelState.trays.filter(Boolean).length;
 			const trayIndex = levelState.trays.findIndex((done) => !done);
+			const holdTarget = pressureHoldTarget(), safe = pressureIsSafe(levelState.pressure), pressureLabel = pressureStatus(levelState.pressure);
 			let objective = "Reach the extraction lift";
 			if (valveCount < 4) objective = `Activate pressure valve ${valveCount + 1} of 4`;
 			else if (!levelState.stabilized) objective = "Hold pressure in the SAFE band";
 			else if (trayCount < 3) objective = !levelState.machines[trayIndex] ? `Connect autoclave ${trayIndex + 1} of 3` : `Sterilize sealed tray ${trayIndex + 1} of 3`;
 			$("hud-objective").textContent = objective;
 			$("mission-progress").innerHTML = [...levelState.valves, ...levelState.machines, ...levelState.trays].map((done) => `<i class="progress-dot${done ? " done" : ""}"></i>`).join("");
-			const safe = levelState.pressure >= 46 && levelState.pressure <= 64;
-			const pressureLabel = levelState.pressure < 46 ? "LOW" : levelState.pressure > 64 ? "HIGH" : "SAFE";
 			$("pressure-panel").classList.add("is-active");
 			$("pressure-label").textContent = pressureLabel;
 			$("pressure-label").className = safe ? "is-safe" : pressureLabel === "HIGH" ? "is-high" : "";
 			$("pressure-meter").classList.toggle("is-low", pressureLabel === "LOW");
 			$("pressure-meter").classList.toggle("is-high", pressureLabel === "HIGH");
 			$("pressure-needle").style.left = `${Math.max(1, Math.min(97, levelState.pressure))}%`;
-			$("pressure-hold").textContent = `${levelState.stable.toFixed(1)} / 4.5s`;
-			$("pressure-progress-bar").style.width = `${Math.min(100, levelState.stable / 4.5 * 100)}%`;
-			$("mission-detail").textContent = `VALVES ${valveCount}/4 · SAFE HOLD ${levelState.stable.toFixed(1)}/4.5s · TRAYS ${trayCount}/3`;
+			$("pressure-hold").textContent = `${levelState.stable.toFixed(1)} / ${holdTarget.toFixed(1)}s`;
+			$("pressure-progress-bar").style.width = `${Math.min(100, levelState.stable / holdTarget * 100)}%`;
+			$("mission-detail").textContent = `VALVES ${valveCount}/4 · SAFE HOLD ${levelState.stable.toFixed(1)}/${holdTarget.toFixed(1)}s · TRAYS ${trayCount}/3`;
 			$("tray-progress").innerHTML = data.trays.map((_, index) => {
 				const done = levelState.trays[index], process = levelState.process?.index === index ? levelState.process.progress : 0;
 				const progress = done ? 100 : process * 100, status = done ? "DONE" : process ? "RUN" : levelState.machines[index] ? "READY" : "SEALED";
@@ -154,7 +209,7 @@
 			const phase = barrierState(gate, (performance.now() - levelState.startTime) / 1000);
 			const process = levelState.process;
 			const details = `AUTOCLAVES ${machineDone}/2 · TRAYS ${trayDone}/2 · GATE ${phase.label} ${phase.remaining.toFixed(1)}s`;
-			const timing = process ? `<div class="timing-readout">TRAY ${process.index + 1} TIMING<div class="timing-track"><i style="width:${Math.min(100, process.progress * 100)}%"></i><b></b></div><small>${process.progress >= .58 && process.progress <= .82 ? "SAFE WINDOW — PRESS E" : "WAIT FOR CYAN WINDOW"}</small></div>` : "";
+			const timing = process ? `<div class="timing-readout">TRAY ${process.index + 1} TIMING<div class="timing-track"><i style="width:${Math.min(100, process.progress * 100)}%"></i><b></b></div><small>${trayTimingIsSafe(process.index, process.progress) ? "SAFE WINDOW — PRESS E" : "WAIT FOR CYAN WINDOW"}</small></div>` : "";
 			const readout = $("mission-detail");
 			if (readout) readout.innerHTML = `${details}${timing}`;
 			$("hud-name").textContent = data.name;
@@ -352,7 +407,11 @@
 	function burst(x,y,color,count=9){for(let i=0;i<count;i++){const angle=Math.random()*Math.PI*2,speed=.6+Math.random()*2.2;state.particles.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-1,life:18+Math.random()*20,max:38,size:2+Math.random()*3,color});}}
 
 	function update(dt){
-		state.time+=dt;const data=levelData[state.level],elapsed=(performance.now()-levelState.startTime)/1000;
+		state.time+=dt;const data=levelData[state.level],now=performance.now(),elapsed=(now-levelState.startTime)/1000,timerElapsed=(now-levelState.timerStartTime)/1000;
+		if(timerElapsed>=levelState.timeLimit){
+			$("gameover-copy").textContent=`SHIFT TIME EXPIRED. Retry this sector or restart the level to begin a fresh ${difficulties[state.difficulty].label.toLowerCase()} shift.`;
+			sound("hurt");showScreen("gameover-screen");return;
+		}
 		if(state.level===2){
 			const tremor=levelState.tremor;tremor.timer-=dt;
 			if(tremor.mode==="idle"&&tremor.timer<=0){tremor.mode="warning";tremor.remaining=2.7;sound("warning");toast("MAGNETIC TREMOR INCOMING — FIND STABLE GROUND");}
@@ -371,11 +430,11 @@
 			else if(!levelState.stabilized){
 				if(levelState.pressureStarted===null)levelState.pressureStarted=elapsed;
 				levelState.pressure=54+11*Math.sin((elapsed-levelState.pressureStarted)*Math.PI*2/18);
-				if(levelState.pressure>=46&&levelState.pressure<=64)levelState.stable+=dt;else levelState.stable=0;
-				if(levelState.stable>=4.5){levelState.stabilized=true;levelState.pressure=54;completeTask(250);sound("complete");burst(player.x+player.w/2,286,"#64e8dc",24);toast("PRESSURE STABLE — AUTOCLAVE CHAMBERS UNLOCKED");}
+				if(pressureIsSafe(levelState.pressure))levelState.stable+=dt;else levelState.stable=0;
+				if(levelState.stable>=pressureHoldTarget()){levelState.stabilized=true;levelState.pressure=54;completeTask(250);sound("complete");burst(player.x+player.w/2,286,"#64e8dc",24);toast("PRESSURE STABLE — AUTOCLAVE CHAMBERS UNLOCKED");}
 				else if(elapsed-levelState.pressureStarted>=27){levelState.valves.fill(false);levelState.pressureStarted=null;levelState.pressure=12;levelState.stable=0;sound("hurt");toast("PRESSURE LOST — VALVES RESET, RETRY THE SEQUENCE");}
 			}else levelState.pressure=54;
-			const pressureBand=levelState.pressure<46?"LOW":levelState.pressure>64?"HIGH":"SAFE";
+			const pressureBand=pressureStatus(levelState.pressure);
 			if(valveCount===4&&pressureBand!==levelState.pressureBand&&pressureBand!=="SAFE")sound("warning");
 			levelState.pressureBand=pressureBand;
 		}
@@ -386,11 +445,11 @@
 			else if(!levelState.stabilized){
 				if(levelState.pressureStarted===null)levelState.pressureStarted=elapsed;
 				levelState.pressure=54+10*Math.sin((elapsed-levelState.pressureStarted)*Math.PI*2/18);
-				if(levelState.pressure>=46&&levelState.pressure<=64)levelState.stable+=dt;else levelState.stable=0;
-				if(levelState.stable>=5){levelState.stabilized=true;levelState.pressure=54;completeTask(250);sound("complete");burst(player.x+player.w/2,280,"#64e8dc",32);toast("CORE PRESSURE STABLE — FINAL TRAY UNLOCKED");}
+				if(pressureIsSafe(levelState.pressure))levelState.stable+=dt;else levelState.stable=0;
+				if(levelState.stable>=pressureHoldTarget()){levelState.stabilized=true;levelState.pressure=54;completeTask(250);sound("complete");burst(player.x+player.w/2,280,"#64e8dc",32);toast("CORE PRESSURE STABLE — FINAL TRAY UNLOCKED");}
 				else if(elapsed-levelState.pressureStarted>=28){levelState.valves.fill(false);levelState.pressureStarted=null;levelState.pressure=28;levelState.stable=0;sound("hurt");toast("CORE PRESSURE LOST — VALVES RESET, RETRY THE SEQUENCE");}
 			}else levelState.pressure=54;
-			const band=levelState.pressure<46?"LOW":levelState.pressure>64?"HIGH":"SAFE";if(valveCount===4&&band!==levelState.pressureBand&&band!=="SAFE")sound("warning");levelState.pressureBand=band;
+			const band=pressureStatus(levelState.pressure);if(valveCount===4&&band!==levelState.pressureBand&&band!=="SAFE")sound("warning");levelState.pressureBand=band;
 		}
 		for(const mover of levelState.movers){const previous=mover.offset,targetBlend=(state.level===2||state.level===4)&&levelState.tremor.mode==="active"?(state.level===4?1.15:.7):0;mover.tremorBlend+=(targetBlend-mover.tremorBlend)*Math.min(1,dt*1.7);mover.offset=Math.sin(state.time*mover.speed*.001+mover.phase)*mover.range*(1+mover.tremorBlend);if(player.supportPlatform===mover.platform)player.y+=mover.offset-previous;}
 		if(state.level===1){
@@ -431,8 +490,8 @@
 		const oxy=10-Math.min(6,Math.floor(elapsed/55));document.querySelectorAll(".oxygen-meter i").forEach((el,i)=>el.style.background=i<oxy?"#39bbb4":"#152a2d");
 	}
 	function missionComplete(index){if(index===1)return levelState.trays.length===2&&levelState.trays.every(Boolean);if(index===2)return levelState.nodes.length===3&&levelState.nodes.every(Boolean)&&levelState.autoclave;if(index===3)return levelState.valves.length===4&&levelState.valves.every(Boolean)&&levelState.stabilized&&levelState.trays.length===3&&levelState.trays.every(Boolean);if(index===4)return levelState.nodes.length===3&&levelState.nodes.every(Boolean)&&levelState.valves.length===4&&levelState.valves.every(Boolean)&&levelState.stabilized&&levelState.trays.length===1&&levelState.trays[0];return levelState.valve&&levelState.tray;}
-	function registerStrike(message){levelState.hits++;if(levelState.hits>=3){state.running=false;showScreen("gameover-screen");return true;}toast(message);return false;}
-	function retryCheckpoint(){const data=levelData[state.level];player.x=(data.checkpoints?.[levelState.checkpoint]??0)+30;player.y=390;player.vx=0;player.vy=0;player.invulnerable=1600;player.supportPlatform=null;levelState.hits=0;state.camera=Math.max(0,player.x-W*.36);showScreen("game-screen");toast("CHECKPOINT RESTORED — KEEP MOVING");}
+	function registerStrike(message){levelState.hits++;if(levelState.hits>=3){$("gameover-copy").textContent="Three strikes. Your secured checkpoint is still available.";state.running=false;showScreen("gameover-screen");return true;}toast(message);return false;}
+	function retryCheckpoint(){const data=levelData[state.level];player.x=(data.checkpoints?.[levelState.checkpoint]??0)+30;player.y=390;player.vx=0;player.vy=0;player.invulnerable=1600;player.supportPlatform=null;levelState.hits=0;levelState.timerStartTime=performance.now();levelState.timerStarted=true;state.camera=Math.max(0,player.x-W*.36);showScreen("game-screen");toast("CHECKPOINT RESTORED — KEEP MOVING");}
 	function nearInteractable(){
 		const data=levelData[state.level],x=player.x+player.w/2;
 		if(state.level===1){const machine=data.autoclaves.findIndex((spot,index)=>!levelState.autoclaves[index]&&(index===0||levelState.trays[index-1])&&Math.abs(x-spot)<55);const tray=data.trays.findIndex((spot,index)=>levelState.autoclaves[index]&&!levelState.trays[index]&&Math.abs(x-spot)<55);return machine>=0||tray>=0;}
@@ -447,7 +506,7 @@
 			const machine=data.autoclaves.findIndex((spot,index)=>!levelState.autoclaves[index]&&(index===0||levelState.trays[index-1])&&Math.abs(x-spot)<55);
 			if(machine>=0){levelState.autoclaves[machine]=true;completeTask(100);updateHud();sound("interact");burst(data.autoclaves[machine],375,"#72e9dc",18);toast(`AUTOCLAVE ${machine+1} PRIMED — LOCATE TRAY ${machine+1}`);return;}
 			const tray=data.trays.findIndex((spot,index)=>!levelState.trays[index]&&Math.abs(x-spot)<55);
-			if(tray>=0){if(!levelState.autoclaves[tray]){toast(`TRAY ${tray+1} INTERLOCKED — PRIME AUTOCLAVE ${tray+1}`);return;}if(!levelState.process){levelState.process={index:tray,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY ${tray+1} CYCLE STARTED — PRESS E IN THE CYAN WINDOW`);return;}if(levelState.process.index===tray){if(levelState.process.progress>=.58&&levelState.process.progress<=.82){levelState.trays[tray]=true;levelState.process=null;completeTask(150);updateHud();sound("complete");burst(data.trays[tray],380,"#b3fff0",24);toast(`TRAY ${tray+1} STERILIZED — AUTOCLAVE ${tray+1} VERIFIED`);}else{levelState.process={index:tray,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — TRAY RESET, TRY AGAIN");}return;}}
+			if(tray>=0){if(!levelState.autoclaves[tray]){toast(`TRAY ${tray+1} INTERLOCKED — PRIME AUTOCLAVE ${tray+1}`);return;}if(!levelState.process){levelState.process={index:tray,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY ${tray+1} CYCLE STARTED — PRESS E IN THE CYAN WINDOW`);return;}if(levelState.process.index===tray){if(trayTimingIsSafe(tray,levelState.process.progress)){levelState.trays[tray]=true;levelState.process=null;completeTask(150);updateHud();sound("complete");burst(data.trays[tray],380,"#b3fff0",24);toast(`TRAY ${tray+1} STERILIZED — AUTOCLAVE ${tray+1} VERIFIED`);}else{levelState.process={index:tray,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — TRAY RESET, TRY AGAIN");}return;}}
 			toast("NO SERVICE PANEL IN RANGE");return;
 		}
 		if(state.level===2){
@@ -465,7 +524,7 @@
 			if(!levelState.stabilized){toast(levelState.valves.every(Boolean)?"HOLD THE INDICATOR IN THE CYAN SAFE ZONE":"ACTIVATE ALL FOUR PRESSURE VALVES FIRST");return;}
 			const trayIndex=levelState.trays.findIndex((done)=>!done);
 			if(trayIndex>=0&&Math.abs(x-data.machines[trayIndex])<54&&!levelState.machines[trayIndex]){levelState.machines[trayIndex]=true;completeTask(100);updateHud();sound("interact");burst(data.machines[trayIndex],377,"#6ce8dc",16);toast(`AUTOCLAVE ${trayIndex+1} LINKED — LOAD TRAY 0${trayIndex+1}`);return;}
-			if(trayIndex>=0&&Math.abs(x-data.trays[trayIndex])<54){if(!levelState.machines[trayIndex]){toast(`TRAY 0${trayIndex+1} SEALED — LINK AUTOCLAVE ${trayIndex+1} FIRST`);return;}if(!levelState.process){levelState.process={index:trayIndex,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY 0${trayIndex+1} CYCLE STARTED — HIT THE CYAN WINDOW`);return;}if(levelState.process.index===trayIndex){const windows=[[.58,.78],[.62,.82],[.55,.75]],window=windows[trayIndex];if(levelState.process.progress>=window[0]&&levelState.process.progress<=window[1]){levelState.trays[trayIndex]=true;levelState.process=null;completeTask(150);updateHud();sound("complete");burst(data.trays[trayIndex],380,"#b8fff0",24);toast(`TRAY 0${trayIndex+1} STERILIZED — CYCLE VERIFIED`);}else{levelState.process={index:trayIndex,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — THIS TRAY RESET, RETRY THE CYCLE");}return;}}
+			if(trayIndex>=0&&Math.abs(x-data.trays[trayIndex])<54){if(!levelState.machines[trayIndex]){toast(`TRAY 0${trayIndex+1} SEALED — LINK AUTOCLAVE ${trayIndex+1} FIRST`);return;}if(!levelState.process){levelState.process={index:trayIndex,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY 0${trayIndex+1} CYCLE STARTED — HIT THE CYAN WINDOW`);return;}if(levelState.process.index===trayIndex){if(trayTimingIsSafe(trayIndex,levelState.process.progress)){levelState.trays[trayIndex]=true;levelState.process=null;completeTask(150);updateHud();sound("complete");burst(data.trays[trayIndex],380,"#b8fff0",24);toast(`TRAY 0${trayIndex+1} STERILIZED — CYCLE VERIFIED`);}else{levelState.process={index:trayIndex,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — THIS TRAY RESET, RETRY THE CYCLE");}return;}}
 			toast("NO ACTIVE SERVICE PANEL IN RANGE");return;
 		}
 		if(state.level===4){
@@ -478,7 +537,7 @@
 			if(!levelState.stabilized){toast("CORE ARRAY UNSTABLE — HOLD THE PRESSURE IN THE SAFE BAND");return;}
 			if(!levelState.trays[0]&&Math.abs(x-data.tray[0])<58){
 				if(!levelState.process){levelState.process={index:0,elapsed:0,progress:0};updateHud();sound("interact");toast("FINAL TRAY CYCLE STARTED — PRESS E IN THE CYAN WINDOW");return;}
-				if(levelState.process.progress>=.58&&levelState.process.progress<=.82){levelState.trays[0]=true;levelState.process=null;completeTask(500);updateHud();sound("complete");burst(data.tray[0],380,"#d5fff5",32);toast("FINAL STERILIZATION VERIFIED — CORE ARRAY RESTORED");}
+				if(trayTimingIsSafe(0,levelState.process.progress)){levelState.trays[0]=true;levelState.process=null;completeTask(500);updateHud();sound("complete");burst(data.tray[0],380,"#d5fff5",32);toast("FINAL STERILIZATION VERIFIED — CORE ARRAY RESTORED");}
 				else{levelState.process={index:0,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — FINAL TRAY RESET, RETRY THE CYCLE");}
 				return;
 			}
@@ -515,6 +574,8 @@
 	$("pause-button").addEventListener("click",()=>showScreen("pause-screen"));$("resume-button").addEventListener("click",()=>showScreen("game-screen"));$("restart-button").addEventListener("click",()=>startLevel(state.level));$("return-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("restart-game-button").addEventListener("click",()=>startLevel(0));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("sound-button").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));
+	document.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => selectDifficulty(button.dataset.difficulty)));
+	selectDifficulty(initialDifficulty);
 	updateSoundButton();
 	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
