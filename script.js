@@ -14,11 +14,19 @@
 		{ name: "THE PRESSURE CORE", subtitle: "Autoclave Hall / 04", width: 2380, valve: [800,410], tray: [2120,410], exit: 2295, valves: [380,800,1220,1640], machines: [1800,1940,2080], trays: [1870,2010,2170], checkpoints: [0,960,1600], gaps: [[682,742],[1020,1084],[1492,1550],[1700,1750]], movers: [{platform:3,range:17,speed:1.15},{platform:7,range:14,speed:1.35}], platforms: [[210,350,105,14],[380,292,110,14],[565,345,112,14],[765,278,115,14],[960,340,110,14],[1155,285,115,14],[1360,345,110,14],[1555,275,115,14],[1755,340,110,14],[1950,290,112,14]], hazards: [[690,420,42,28,"ore"],[1065,420,40,28,"ore"],[1450,420,44,28,"ore"]], pulse: 2 },
 		{ name: "THE COBALT CORE", subtitle: "Central Array / 05", width: 2580, valve: [760,410], array: 2390, tray: [2260,410], trays: [2260], exit: 2500, nodes: [560,1180,1840], crystals: [300,900,1530], valves: [760,1320,1780,2060], checkpoints: [0,900,1580,2100], gaps: [[830,892],[1135,1197],[1464,1527],[1960,2024],[2310,2375]], barriers: [{x:990,color:"#e16e5b",nodes:1,offset:1.1},{x:1580,color:"#efb04d",nodes:2,offset:4.7},{x:2180,color:"#62e8e4",nodes:3,offset:8.2}], movers: [{platform:2,range:17,speed:1.4,phase:.7},{platform:5,range:22,speed:1.2,phase:2.1},{platform:8,range:17,speed:1.55,phase:4.2},{platform:10,range:20,speed:1.15,phase:5.5}], platforms: [[210,340,100,14],[375,275,110,14],[560,335,105,14],[740,265,105,14],[925,330,105,14],[1110,270,105,14],[1300,335,105,14],[1490,260,110,14],[1685,330,110,14],[1875,270,105,14],[2060,335,110,14],[2250,275,110,14]], hazards: [[650,420,42,28,"ore"],[1015,420,44,28,"ore"],[1380,420,46,28,"ore"],[1770,420,42,28,"ore"],[2140,420,46,28,"ore"]], pulse: 3, tremors: true }
 	];
-	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), running: false, paused: false, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, deaths: 0, campaignCrystals: 0, score: 0 };
+	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, deaths: 0, campaignCrystals: 0, score: 0 };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
 
 	function showScreen(id) {
+		if (id === "pause-screen" && !state.paused) {
+			state.pauseStarted = performance.now();
+			state.keys = {};
+			state.touch = {};
+		} else if (state.paused && id !== "pause-screen") {
+			if (levelState && state.pauseStarted !== null) levelState.startTime += performance.now() - state.pauseStarted;
+			state.pauseStarted = null;
+		}
 		screens.forEach((screen) => screen.classList.toggle("is-visible", screen.id === id));
 		state.screen = id;
 		state.running = id === "game-screen";
@@ -32,6 +40,7 @@
 		if (index >= state.unlocked) { toast("SECTOR LOCKED — COMPLETE THE PRIOR DESCENT"); return; }
 		if (index === 0) { state.campaignCrystals = 0; state.score = 0; }
 		state.level = index;
+		state.pauseStarted = null;
 		levelState = makeLevelState(index);
 		player.x = 68; player.y = 390; player.vx = 0; player.vy = 0; player.invulnerable = 0; player.supportPlatform = null;
 		state.camera = 0; state.completed = 0; state.deaths = 0; state.footstepTimer = 0;
@@ -478,7 +487,7 @@
 		$("result-button").onclick=()=>startLevel(state.level+1);showScreen("result-screen");
 	}
 	function render(){ctx.save();if(state.shake>0&&state.shakeEnabled)ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);drawBackground();if(["game-screen","pause-screen","result-screen","victory-screen","gameover-screen"].includes(state.screen)&&levelState)drawWorld();ctx.restore();}
-	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else{state.time+=dt*1000;if(state.screen==="menu-screen")state.camera+=dt*9;}render();requestAnimationFrame(frame);}
+	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else if(!state.paused){state.time+=dt*1000;if(state.screen==="menu-screen")state.camera+=dt*9;}render();requestAnimationFrame(frame);}
 
 	function initAmbient(){state.ambient=Array.from({length:42},(_,i)=>({x:Math.random()*W,y:Math.random()*H,size:Math.random()<.2?2:1,speed:.08+Math.random()*.28,alpha:.12+Math.random()*.35,phase:i,color:Math.random()<.25?"#61dfd6":"#d4ba81"}));}
 	function toggleSetting(button,key){state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));if(key==="musicEnabled"&&state.audio){const gain=state.musicEnabled?.22:0;state.audio.lowGain.gain.setTargetAtTime(gain,state.audio.ctx.currentTime,.08);state.audio.noiseGain.gain.setTargetAtTime(state.musicEnabled?.18:0,state.audio.ctx.currentTime,.08);}if(state[key]&&(key==="musicEnabled"||key==="effectsEnabled"))ensureAudio();}
@@ -489,7 +498,7 @@
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("sound-button").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));
 	updateSoundButton();
-	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
+	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
 	document.querySelectorAll("[data-control]").forEach((button)=>{const control=button.dataset.control;button.addEventListener("pointerdown",(event)=>{event.preventDefault();button.setPointerCapture(event.pointerId);state.touch[control]=true;});["pointerup","pointercancel","lostpointercapture"].forEach((name)=>button.addEventListener(name,()=>state.touch[control]=false));});
 	initAmbient();requestAnimationFrame(frame);
