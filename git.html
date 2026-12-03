@@ -21,15 +21,16 @@
 			<canvas id="game-canvas" width="960" height="540" aria-label="Side-scrolling cobalt mine game"></canvas>
 			<div class="scanline" aria-hidden="true"></div>
 
-			<section class="screen menu-screen is-visible" id="menu-screen" aria-labelledby="game-title">
+			<section class="screen menu-screen menu-screen-premium is-visible" id="menu-screen" aria-labelledby="game-title">
+				<div class="menu-atmosphere" aria-hidden="true"><span class="menu-warning-light menu-warning-light-one"></span><span class="menu-warning-light menu-warning-light-two"></span></div>
 				<div class="menu-copy">
 					<div class="eyebrow"><span class="eyebrow-line"></span>ABYSSAL EXTRACTION DIVISION <span class="eyebrow-code">[ SECTOR 09 ]</span></div>
 					<h1 id="game-title">COBALT<br><span>AUTOCLAVE</span><br>MECHANIC<span class="title-period">.</span></h1>
 					<p class="menu-subtitle">The deep is under pressure.<br>Keep the colony breathing.</p>
 					<div class="menu-actions">
-						<button class="primary-button" id="play-button"><span class="button-icon">▶</span><span>BEGIN SHIFT</span><span class="button-arrow">↗</span></button>
-						<div class="button-row"><button class="secondary-button" id="levels-button"><span>▦</span> LEVELS</button><button class="secondary-button" id="how-button"><span>⌘</span> FIELD GUIDE</button></div>
-						<div class="button-row lower-row"><button class="text-button" id="settings-button">SETTINGS <span>↗</span></button><button class="text-button" id="exit-button">END SHIFT <span>⏻</span></button></div>
+						<button class="primary-button" id="play-button"><span class="button-icon" aria-hidden="true">▶</span><span>BEGIN SHIFT</span><span class="button-arrow" aria-hidden="true">↗</span></button>
+						<div class="button-row"><button class="secondary-button" id="levels-button"><span aria-hidden="true">▦</span> LEVELS</button><button class="secondary-button" id="how-button"><span aria-hidden="true">?</span> FIELD GUIDE</button></div>
+						<div class="button-row lower-row"><button class="text-button" id="settings-button"><span aria-hidden="true">⚙</span> SETTINGS <span aria-hidden="true">↗</span></button><button class="text-button" id="exit-button">END SHIFT <span aria-hidden="true">⏻</span></button></div>
 					</div>
 				</div>
 				<div class="menu-caption"><span>PRESSURE IS A PRIVILEGE.</span><span>EST. 2149 — BELOW THE CRUST</span></div>
