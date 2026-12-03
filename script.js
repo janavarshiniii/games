@@ -14,7 +14,7 @@
 		{ name: "THE PRESSURE CORE", subtitle: "Autoclave Hall / 04", width: 2380, valve: [800,410], tray: [2120,410], exit: 2295, valves: [380,800,1220,1640], machines: [1800,1940,2080], trays: [1870,2010,2170], checkpoints: [0,960,1600], gaps: [[682,742],[1020,1084],[1492,1550],[1700,1750]], movers: [{platform:3,range:17,speed:1.15},{platform:7,range:14,speed:1.35}], platforms: [[210,350,105,14],[380,292,110,14],[565,345,112,14],[765,278,115,14],[960,340,110,14],[1155,285,115,14],[1360,345,110,14],[1555,275,115,14],[1755,340,110,14],[1950,290,112,14]], hazards: [[690,420,42,28,"ore"],[1065,420,40,28,"ore"],[1450,420,44,28,"ore"]], pulse: 2 },
 		{ name: "THE COBALT CORE", subtitle: "Central Array / 05", width: 2580, valve: [760,410], array: 2390, tray: [2260,410], trays: [2260], exit: 2500, nodes: [560,1180,1840], crystals: [300,900,1530], valves: [760,1320,1780,2060], checkpoints: [0,900,1580,2100], gaps: [[830,892],[1135,1197],[1464,1527],[1960,2024],[2310,2375]], barriers: [{x:990,color:"#e16e5b",nodes:1,offset:1.1},{x:1580,color:"#efb04d",nodes:2,offset:4.7},{x:2180,color:"#62e8e4",nodes:3,offset:8.2}], movers: [{platform:2,range:17,speed:1.4,phase:.7},{platform:5,range:22,speed:1.2,phase:2.1},{platform:8,range:17,speed:1.55,phase:4.2},{platform:10,range:20,speed:1.15,phase:5.5}], platforms: [[210,340,100,14],[375,275,110,14],[560,335,105,14],[740,265,105,14],[925,330,105,14],[1110,270,105,14],[1300,335,105,14],[1490,260,110,14],[1685,330,110,14],[1875,270,105,14],[2060,335,110,14],[2250,275,110,14]], hazards: [[650,420,42,28,"ore"],[1015,420,44,28,"ore"],[1380,420,46,28,"ore"],[1770,420,42,28,"ore"],[2140,420,46,28,"ore"]], pulse: 3, tremors: true }
 	];
-	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), running: false, paused: false, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, deaths: 0, campaignCrystals: 0, score: 0 };
+	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), running: false, paused: false, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, deaths: 0, campaignCrystals: 0, score: 0 };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
 
@@ -34,7 +34,7 @@
 		state.level = index;
 		levelState = makeLevelState(index);
 		player.x = 68; player.y = 390; player.vx = 0; player.vy = 0; player.invulnerable = 0; player.supportPlatform = null;
-		state.camera = 0; state.completed = 0; state.deaths = 0;
+		state.camera = 0; state.completed = 0; state.deaths = 0; state.footstepTimer = 0;
 		$("hud-level").textContent = String(index + 1).padStart(2, "0");
 		$("hud-name").textContent = levelData[index].name;
 		updateHud();
@@ -194,10 +194,9 @@
 	}
 	function sound(type) {
 		if (!state.effectsEnabled) return; ensureAudio(); if (!state.audio) return;
-		const audio=state.audio.ctx,osc=audio.createOscillator(),gain=audio.createGain();
-		const tones={jump:[210,340],interact:[430,680],hurt:[100,55],complete:[420,820],warning:[250,170],steam:[130,95],barrier:[350,210]};const [from,to]=tones[type]||[260,330];
-		osc.type=type==="hurt"?"sawtooth":"square";osc.frequency.setValueAtTime(from,audio.currentTime);osc.frequency.exponentialRampToValueAtTime(to,audio.currentTime+.13);
-		gain.gain.setValueAtTime(.09,audio.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.17);osc.connect(gain);gain.connect(state.audio.master);osc.start();osc.stop(audio.currentTime+.18);
+		const audio=state.audio.ctx,presets={move:{from:105,to:72,wave:"triangle",gain:.035,duration:.075},jump:{from:185,to:460,wave:"triangle",gain:.065,duration:.18},collect:{from:620,to:1120,wave:"sine",gain:.065,duration:.24},interact:{from:285,to:470,wave:"triangle",gain:.055,duration:.16},hurt:{from:100,to:55,wave:"sawtooth",gain:.09,duration:.17},complete:{from:420,to:820,wave:"sine",gain:.07,duration:.3},warning:{from:250,to:170,wave:"square",gain:.07,duration:.17},steam:{from:130,to:95,wave:"sawtooth",gain:.07,duration:.17},barrier:{from:350,to:210,wave:"square",gain:.065,duration:.17}},preset=presets[type]||presets.interact,osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
+		osc.type=preset.wave;osc.frequency.setValueAtTime(preset.from,now);osc.frequency.exponentialRampToValueAtTime(preset.to,now+preset.duration*.72);
+		gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(preset.gain,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+preset.duration);osc.connect(gain);gain.connect(state.audio.master);osc.start(now);osc.stop(now+preset.duration);
 	}
 
 	function drawBackground() {
@@ -382,6 +381,7 @@
 		const center=player.x+player.w/2,inGap=(data.gaps||[]).some(([start,end])=>center>start&&center<end);
 		if(player.y+player.h>=426&&!inGap){player.y=426-player.h;player.vy=0;player.grounded=true;}
 		data.platforms.forEach(([px,baseY,pw],index)=>{const mover=levelState.movers.find(item=>item.platform===index),py=baseY+(mover?mover.offset:0);if(player.vy>=0&&oldY+player.h<=py+3&&player.y+player.h>=py&&player.x+player.w>px&&player.x<px+pw){player.y=py-player.h;player.vy=0;player.grounded=true;player.supportPlatform=mover?index:null;}});
+		if(player.grounded&&player.vx!==0){state.footstepTimer-=dt;if(state.footstepTimer<=0){sound("move");state.footstepTimer=.34;}}else state.footstepTimer=0;
 		if(player.y>H+30){if(state.level===2||state.level===4){player.x=data.checkpoints[levelState.checkpoint]+30;state.camera=Math.max(0,player.x-W*.36);}else player.x=Math.max(50,player.x-130);player.y=330;player.vy=-100;player.invulnerable=700;player.supportPlatform=null;state.deaths++;if(registerStrike("LOST FOOTING — CHECKPOINT RESTORED"))return;}
 		if(player.invulnerable>0)player.invulnerable-=dt*1000;
 		levelState.pulse=data.pulse?Math.sin(elapsed*(1.15+data.pulse*.21)):0;
@@ -392,7 +392,7 @@
 			if(nearX&&py>398&&player.y<hazard.y+hazard.h&&hazard.active&&player.invulnerable<=0){player.vx=0;player.vy=-265;player.x+=px<hazard.x?-28:28;player.invulnerable=1100;if(registerStrike(state.level===2||state.level===4?"MAGNETIC ORE ACTIVE — CLEAR THE VEIN":"MAGNETIC SURGE — KEEP CLEAR OF THE VEIN"))return;state.shake=state.shakeEnabled?6:0;sound("hurt");burst(px,player.y+18,state.level===2||state.level===4?"#62dff3":"#f1a454",13);}
 		}
 		if(state.level===2||state.level===4){
-			for(const crystal of levelState.crystals){if(!crystal.collected&&Math.abs(player.x+player.w/2-crystal.x)<24&&player.y<420){crystal.collected=true;state.campaignCrystals++;state.score+=100;sound("interact");burst(crystal.x,386,"#64eaf3",17);toast(`MAGNETIC CRYSTAL RECOVERED — ${levelState.crystals.filter(item=>item.collected).length}/3`);updateHud();}}
+			for(const crystal of levelState.crystals){if(!crystal.collected&&Math.abs(player.x+player.w/2-crystal.x)<24&&player.y<420){crystal.collected=true;state.campaignCrystals++;state.score+=100;sound("collect");burst(crystal.x,386,"#64eaf3",17);toast(`MAGNETIC CRYSTAL RECOVERED — ${levelState.crystals.filter(item=>item.collected).length}/3`);updateHud();}}
 			for(let index=1;index<data.checkpoints.length;index++){if(player.x>=data.checkpoints[index]&&levelState.checkpoint<index){levelState.checkpoint=index;toast(`${state.level===4?"CORE":"MAGNETIC"} CHECKPOINT ${index+1} SECURED`);}}
 		}
 		if(levelState.process){levelState.process.elapsed+=dt;levelState.process.progress=(levelState.process.elapsed%4)/4;if(levelState.process.elapsed>10){levelState.process=null;toast("TRAY CYCLE MISSED — START A FRESH TIMING RUN");}}
@@ -482,11 +482,13 @@
 
 	function initAmbient(){state.ambient=Array.from({length:42},(_,i)=>({x:Math.random()*W,y:Math.random()*H,size:Math.random()<.2?2:1,speed:.08+Math.random()*.28,alpha:.12+Math.random()*.35,phase:i,color:Math.random()<.25?"#61dfd6":"#d4ba81"}));}
 	function toggleSetting(button,key){state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));if(key==="musicEnabled"&&state.audio){const gain=state.musicEnabled?.22:0;state.audio.lowGain.gain.setTargetAtTime(gain,state.audio.ctx.currentTime,.08);state.audio.noiseGain.gain.setTargetAtTime(state.musicEnabled?.18:0,state.audio.ctx.currentTime,.08);}if(state[key]&&(key==="musicEnabled"||key==="effectsEnabled"))ensureAudio();}
+	function updateSoundButton(){const button=$("sound-button");button.textContent=state.effectsEnabled?"♫":"♪";button.setAttribute("aria-pressed",String(state.effectsEnabled));button.setAttribute("aria-label",state.effectsEnabled?"Turn sound effects off":"Turn sound effects on");button.title=`Sound effects ${state.effectsEnabled?"on":"off"}`;}
 	$("play-button").addEventListener("click",()=>{startLevel(0);if(!localStorage.getItem("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>$("play-button").click());$("tutorial-start").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",()=>showScreen("how-screen"));$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
 	document.querySelectorAll("[data-close]").forEach((button)=>button.addEventListener("click",()=>showScreen("menu-screen")));
 	$("pause-button").addEventListener("click",()=>showScreen("pause-screen"));$("resume-button").addEventListener("click",()=>showScreen("game-screen"));$("restart-button").addEventListener("click",()=>startLevel(state.level));$("return-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
-	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");$("sound-button").textContent=state.effectsEnabled?"♫":"♪";});$("sound-button").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");$("sound-button").textContent=state.effectsEnabled?"♫":"♪";});$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));
+	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("sound-button").addEventListener("click",()=>{toggleSetting($("effects-toggle"),"effectsEnabled");updateSoundButton();});$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));
+	updateSoundButton();
 	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
 	document.querySelectorAll("[data-control]").forEach((button)=>{const control=button.dataset.control;button.addEventListener("pointerdown",(event)=>{event.preventDefault();button.setPointerCapture(event.pointerId);state.touch[control]=true;});["pointerup","pointercancel","lostpointercapture"].forEach((name)=>button.addEventListener(name,()=>state.touch[control]=false));});
