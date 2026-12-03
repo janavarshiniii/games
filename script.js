@@ -14,10 +14,27 @@
 		{ name: "THE PRESSURE CORE", subtitle: "Autoclave Hall / 04", width: 2380, valve: [800,410], tray: [2120,410], exit: 2295, valves: [380,800,1220,1640], machines: [1800,1940,2080], trays: [1870,2010,2170], checkpoints: [0,960,1600], gaps: [[682,742],[1020,1084],[1492,1550],[1700,1750]], movers: [{platform:3,range:17,speed:1.15},{platform:7,range:14,speed:1.35}], platforms: [[210,350,105,14],[380,292,110,14],[565,345,112,14],[765,278,115,14],[960,340,110,14],[1155,285,115,14],[1360,345,110,14],[1555,275,115,14],[1755,340,110,14],[1950,290,112,14]], hazards: [[690,420,42,28,"ore"],[1065,420,40,28,"ore"],[1450,420,44,28,"ore"]], pulse: 2 },
 		{ name: "THE COBALT CORE", subtitle: "Central Array / 05", width: 2580, valve: [760,410], array: 2390, tray: [2260,410], trays: [2260], exit: 2500, nodes: [560,1180,1840], crystals: [300,900,1530], valves: [760,1320,1780,2060], checkpoints: [0,900,1580,2100], gaps: [[830,892],[1135,1197],[1464,1527],[1960,2024],[2310,2375]], barriers: [{x:990,color:"#e16e5b",nodes:1,offset:1.1},{x:1580,color:"#efb04d",nodes:2,offset:4.7},{x:2180,color:"#62e8e4",nodes:3,offset:8.2}], movers: [{platform:2,range:17,speed:1.4,phase:.7},{platform:5,range:22,speed:1.2,phase:2.1},{platform:8,range:17,speed:1.55,phase:4.2},{platform:10,range:20,speed:1.15,phase:5.5}], platforms: [[210,340,100,14],[375,275,110,14],[560,335,105,14],[740,265,105,14],[925,330,105,14],[1110,270,105,14],[1300,335,105,14],[1490,260,110,14],[1685,330,110,14],[1875,270,105,14],[2060,335,110,14],[2250,275,110,14]], hazards: [[650,420,42,28,"ore"],[1015,420,44,28,"ore"],[1380,420,46,28,"ore"],[1770,420,42,28,"ore"],[2140,420,46,28,"ore"]], pulse: 3, tremors: true }
 	];
-	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, deaths: 0, campaignCrystals: 0, score: 0 };
+	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: true, musicEnabled: true, effectsEnabled: true, footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
 
+	function updateScoreboard() {
+		$("current-score").textContent = state.score.toLocaleString();
+		$("high-score").textContent = state.highScore.toLocaleString();
+		$("completed-tasks").textContent = String(state.completedTasks);
+	}
+	function awardScore(points) {
+		state.score += points;
+		if (state.score > state.highScore) {
+			state.highScore = state.score;
+			localStorage.setItem("cam-high-score", String(state.highScore));
+		}
+		updateScoreboard();
+	}
+	function completeTask(points) {
+		state.completedTasks++;
+		awardScore(points);
+	}
 	function showScreen(id) {
 		if (id === "pause-screen" && !state.paused) {
 			state.pauseStarted = performance.now();
@@ -38,7 +55,7 @@
 	}
 	function startLevel(index) {
 		if (index >= state.unlocked) { toast("SECTOR LOCKED — COMPLETE THE PRIOR DESCENT"); return; }
-		if (index === 0) { state.campaignCrystals = 0; state.score = 0; }
+		if (index === 0) { state.campaignCrystals = 0; state.score = 0; state.completedTasks = 0; updateScoreboard(); }
 		state.level = index;
 		state.pauseStarted = null;
 		levelState = makeLevelState(index);
@@ -51,6 +68,7 @@
 		ensureAudio();
 	}
 	function updateHud() {
+		updateScoreboard();
 		const data = levelData[state.level];
 		$("pressure-panel").classList.remove("is-active");
 		if (state.level === 2) {
@@ -354,7 +372,7 @@
 				if(levelState.pressureStarted===null)levelState.pressureStarted=elapsed;
 				levelState.pressure=54+11*Math.sin((elapsed-levelState.pressureStarted)*Math.PI*2/18);
 				if(levelState.pressure>=46&&levelState.pressure<=64)levelState.stable+=dt;else levelState.stable=0;
-				if(levelState.stable>=4.5){levelState.stabilized=true;levelState.pressure=54;sound("complete");burst(player.x+player.w/2,286,"#64e8dc",24);toast("PRESSURE STABLE — AUTOCLAVE CHAMBERS UNLOCKED");}
+				if(levelState.stable>=4.5){levelState.stabilized=true;levelState.pressure=54;completeTask(250);sound("complete");burst(player.x+player.w/2,286,"#64e8dc",24);toast("PRESSURE STABLE — AUTOCLAVE CHAMBERS UNLOCKED");}
 				else if(elapsed-levelState.pressureStarted>=27){levelState.valves.fill(false);levelState.pressureStarted=null;levelState.pressure=12;levelState.stable=0;sound("hurt");toast("PRESSURE LOST — VALVES RESET, RETRY THE SEQUENCE");}
 			}else levelState.pressure=54;
 			const pressureBand=levelState.pressure<46?"LOW":levelState.pressure>64?"HIGH":"SAFE";
@@ -369,7 +387,7 @@
 				if(levelState.pressureStarted===null)levelState.pressureStarted=elapsed;
 				levelState.pressure=54+10*Math.sin((elapsed-levelState.pressureStarted)*Math.PI*2/18);
 				if(levelState.pressure>=46&&levelState.pressure<=64)levelState.stable+=dt;else levelState.stable=0;
-				if(levelState.stable>=5){levelState.stabilized=true;levelState.pressure=54;sound("complete");burst(player.x+player.w/2,280,"#64e8dc",32);toast("CORE PRESSURE STABLE — FINAL TRAY UNLOCKED");}
+				if(levelState.stable>=5){levelState.stabilized=true;levelState.pressure=54;completeTask(250);sound("complete");burst(player.x+player.w/2,280,"#64e8dc",32);toast("CORE PRESSURE STABLE — FINAL TRAY UNLOCKED");}
 				else if(elapsed-levelState.pressureStarted>=28){levelState.valves.fill(false);levelState.pressureStarted=null;levelState.pressure=28;levelState.stable=0;sound("hurt");toast("CORE PRESSURE LOST — VALVES RESET, RETRY THE SEQUENCE");}
 			}else levelState.pressure=54;
 			const band=levelState.pressure<46?"LOW":levelState.pressure>64?"HIGH":"SAFE";if(valveCount===4&&band!==levelState.pressureBand&&band!=="SAFE")sound("warning");levelState.pressureBand=band;
@@ -401,7 +419,7 @@
 			if(nearX&&py>398&&player.y<hazard.y+hazard.h&&hazard.active&&player.invulnerable<=0){player.vx=0;player.vy=-265;player.x+=px<hazard.x?-28:28;player.invulnerable=1100;if(registerStrike(state.level===2||state.level===4?"MAGNETIC ORE ACTIVE — CLEAR THE VEIN":"MAGNETIC SURGE — KEEP CLEAR OF THE VEIN"))return;state.shake=state.shakeEnabled?6:0;sound("hurt");burst(px,player.y+18,state.level===2||state.level===4?"#62dff3":"#f1a454",13);}
 		}
 		if(state.level===2||state.level===4){
-			for(const crystal of levelState.crystals){if(!crystal.collected&&Math.abs(player.x+player.w/2-crystal.x)<24&&player.y<420){crystal.collected=true;state.campaignCrystals++;state.score+=100;sound("collect");burst(crystal.x,386,"#64eaf3",17);toast(`MAGNETIC CRYSTAL RECOVERED — ${levelState.crystals.filter(item=>item.collected).length}/3`);updateHud();}}
+			for(const crystal of levelState.crystals){if(!crystal.collected&&Math.abs(player.x+player.w/2-crystal.x)<24&&player.y<420){crystal.collected=true;state.campaignCrystals++;completeTask(100);sound("collect");burst(crystal.x,386,"#64eaf3",17);toast(`MAGNETIC CRYSTAL RECOVERED — ${levelState.crystals.filter(item=>item.collected).length}/3`);updateHud();}}
 			for(let index=1;index<data.checkpoints.length;index++){if(player.x>=data.checkpoints[index]&&levelState.checkpoint<index){levelState.checkpoint=index;toast(`${state.level===4?"CORE":"MAGNETIC"} CHECKPOINT ${index+1} SECURED`);}}
 		}
 		if(levelState.process){levelState.process.elapsed+=dt;levelState.process.progress=(levelState.process.elapsed%4)/4;if(levelState.process.elapsed>10){levelState.process=null;toast("TRAY CYCLE MISSED — START A FRESH TIMING RUN");}}
@@ -427,51 +445,51 @@
 		const data=levelData[state.level],x=player.x+player.w/2;
 		if(state.level===1){
 			const machine=data.autoclaves.findIndex((spot,index)=>!levelState.autoclaves[index]&&(index===0||levelState.trays[index-1])&&Math.abs(x-spot)<55);
-			if(machine>=0){levelState.autoclaves[machine]=true;updateHud();sound("interact");burst(data.autoclaves[machine],375,"#72e9dc",18);toast(`AUTOCLAVE ${machine+1} PRIMED — LOCATE TRAY ${machine+1}`);return;}
+			if(machine>=0){levelState.autoclaves[machine]=true;completeTask(100);updateHud();sound("interact");burst(data.autoclaves[machine],375,"#72e9dc",18);toast(`AUTOCLAVE ${machine+1} PRIMED — LOCATE TRAY ${machine+1}`);return;}
 			const tray=data.trays.findIndex((spot,index)=>!levelState.trays[index]&&Math.abs(x-spot)<55);
-			if(tray>=0){if(!levelState.autoclaves[tray]){toast(`TRAY ${tray+1} INTERLOCKED — PRIME AUTOCLAVE ${tray+1}`);return;}if(!levelState.process){levelState.process={index:tray,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY ${tray+1} CYCLE STARTED — PRESS E IN THE CYAN WINDOW`);return;}if(levelState.process.index===tray){if(levelState.process.progress>=.58&&levelState.process.progress<=.82){levelState.trays[tray]=true;levelState.process=null;updateHud();sound("complete");burst(data.trays[tray],380,"#b3fff0",24);toast(`TRAY ${tray+1} STERILIZED — AUTOCLAVE ${tray+1} VERIFIED`);}else{levelState.process={index:tray,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — TRAY RESET, TRY AGAIN");}return;}}
+			if(tray>=0){if(!levelState.autoclaves[tray]){toast(`TRAY ${tray+1} INTERLOCKED — PRIME AUTOCLAVE ${tray+1}`);return;}if(!levelState.process){levelState.process={index:tray,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY ${tray+1} CYCLE STARTED — PRESS E IN THE CYAN WINDOW`);return;}if(levelState.process.index===tray){if(levelState.process.progress>=.58&&levelState.process.progress<=.82){levelState.trays[tray]=true;levelState.process=null;completeTask(150);updateHud();sound("complete");burst(data.trays[tray],380,"#b3fff0",24);toast(`TRAY ${tray+1} STERILIZED — AUTOCLAVE ${tray+1} VERIFIED`);}else{levelState.process={index:tray,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — TRAY RESET, TRY AGAIN");}return;}}
 			toast("NO SERVICE PANEL IN RANGE");return;
 		}
 		if(state.level===2){
 			const node=data.nodes.findIndex((spot,index)=>!levelState.nodes[index]&&Math.abs(x-spot)<55);
 			if(node>=0){
 				if(!levelState.crystals[node].collected){toast(`NODE ${node+1} UNPOWERED — RECOVER ITS MAGNETIC CRYSTAL`);return;}
-				levelState.nodes[node]=true;updateHud();sound("complete");burst(data.nodes[node],378,"#6cecf1",22);toast(`ENERGY NODE 0${node+1} ONLINE`);return;
+				levelState.nodes[node]=true;completeTask(150);updateHud();sound("complete");burst(data.nodes[node],378,"#6cecf1",22);toast(`ENERGY NODE 0${node+1} ONLINE`);return;
 			}
-			if(levelState.nodes.every(Boolean)&&!levelState.autoclave&&Math.abs(x-data.autoclave)<60){levelState.autoclave=true;updateHud();sound("complete");burst(data.autoclave,375,"#62e8e4",30);toast("AUTOCLAVE CONTROL ROOM RESTORED — LIFT RELEASED");return;}
+			if(levelState.nodes.every(Boolean)&&!levelState.autoclave&&Math.abs(x-data.autoclave)<60){levelState.autoclave=true;completeTask(250);updateHud();sound("complete");burst(data.autoclave,375,"#62e8e4",30);toast("AUTOCLAVE CONTROL ROOM RESTORED — LIFT RELEASED");return;}
 			toast("NO SERVICE PANEL IN RANGE");return;
 		}
 		if(state.level===3){
 			const valveIndex=levelState.valves.findIndex((active,index)=>!active&&Math.abs(x-data.valves[index])<55);
-			if(valveIndex>=0){levelState.valves[valveIndex]=true;levelState.pressure=12+levelState.valves.filter(Boolean).length*8;updateHud();sound("interact");burst(data.valves[valveIndex],375,"#e9b55e",15);toast(`PRESSURE VALVE 0${valveIndex+1} ENGAGED`);if(levelState.valves.every(Boolean)){levelState.pressureStarted=(performance.now()-levelState.startTime)/1000;levelState.pressure=54;toast("ALL VALVES OPEN — HOLD THE NEEDLE IN THE SAFE BAND");}return;}
+			if(valveIndex>=0){levelState.valves[valveIndex]=true;levelState.pressure=12+levelState.valves.filter(Boolean).length*8;completeTask(100);updateHud();sound("interact");burst(data.valves[valveIndex],375,"#e9b55e",15);toast(`PRESSURE VALVE 0${valveIndex+1} ENGAGED`);if(levelState.valves.every(Boolean)){levelState.pressureStarted=(performance.now()-levelState.startTime)/1000;levelState.pressure=54;toast("ALL VALVES OPEN — HOLD THE NEEDLE IN THE SAFE BAND");}return;}
 			if(!levelState.stabilized){toast(levelState.valves.every(Boolean)?"HOLD THE INDICATOR IN THE CYAN SAFE ZONE":"ACTIVATE ALL FOUR PRESSURE VALVES FIRST");return;}
 			const trayIndex=levelState.trays.findIndex((done)=>!done);
-			if(trayIndex>=0&&Math.abs(x-data.machines[trayIndex])<54&&!levelState.machines[trayIndex]){levelState.machines[trayIndex]=true;updateHud();sound("interact");burst(data.machines[trayIndex],377,"#6ce8dc",16);toast(`AUTOCLAVE ${trayIndex+1} LINKED — LOAD TRAY 0${trayIndex+1}`);return;}
-			if(trayIndex>=0&&Math.abs(x-data.trays[trayIndex])<54){if(!levelState.machines[trayIndex]){toast(`TRAY 0${trayIndex+1} SEALED — LINK AUTOCLAVE ${trayIndex+1} FIRST`);return;}if(!levelState.process){levelState.process={index:trayIndex,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY 0${trayIndex+1} CYCLE STARTED — HIT THE CYAN WINDOW`);return;}if(levelState.process.index===trayIndex){const windows=[[.58,.78],[.62,.82],[.55,.75]],window=windows[trayIndex];if(levelState.process.progress>=window[0]&&levelState.process.progress<=window[1]){levelState.trays[trayIndex]=true;levelState.process=null;updateHud();sound("complete");burst(data.trays[trayIndex],380,"#b8fff0",24);toast(`TRAY 0${trayIndex+1} STERILIZED — CYCLE VERIFIED`);}else{levelState.process={index:trayIndex,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — THIS TRAY RESET, RETRY THE CYCLE");}return;}}
+			if(trayIndex>=0&&Math.abs(x-data.machines[trayIndex])<54&&!levelState.machines[trayIndex]){levelState.machines[trayIndex]=true;completeTask(100);updateHud();sound("interact");burst(data.machines[trayIndex],377,"#6ce8dc",16);toast(`AUTOCLAVE ${trayIndex+1} LINKED — LOAD TRAY 0${trayIndex+1}`);return;}
+			if(trayIndex>=0&&Math.abs(x-data.trays[trayIndex])<54){if(!levelState.machines[trayIndex]){toast(`TRAY 0${trayIndex+1} SEALED — LINK AUTOCLAVE ${trayIndex+1} FIRST`);return;}if(!levelState.process){levelState.process={index:trayIndex,elapsed:0,progress:0};updateHud();sound("interact");toast(`TRAY 0${trayIndex+1} CYCLE STARTED — HIT THE CYAN WINDOW`);return;}if(levelState.process.index===trayIndex){const windows=[[.58,.78],[.62,.82],[.55,.75]],window=windows[trayIndex];if(levelState.process.progress>=window[0]&&levelState.process.progress<=window[1]){levelState.trays[trayIndex]=true;levelState.process=null;completeTask(150);updateHud();sound("complete");burst(data.trays[trayIndex],380,"#b8fff0",24);toast(`TRAY 0${trayIndex+1} STERILIZED — CYCLE VERIFIED`);}else{levelState.process={index:trayIndex,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — THIS TRAY RESET, RETRY THE CYCLE");}return;}}
 			toast("NO ACTIVE SERVICE PANEL IN RANGE");return;
 		}
 		if(state.level===4){
 			const node=data.nodes.findIndex((spot,index)=>!levelState.nodes[index]&&Math.abs(x-spot)<55);
-			if(node>=0){if(!levelState.crystals[node].collected){toast(`CORE NODE ${node+1} UNPOWERED — RECOVER ITS COBALT CRYSTAL`);return;}levelState.nodes[node]=true;state.score+=250;updateHud();sound("complete");burst(data.nodes[node],378,"#6cecf1",28);toast(`CORE ENERGY NODE 0${node+1} RESTORED`);return;}
+			if(node>=0){if(!levelState.crystals[node].collected){toast(`CORE NODE ${node+1} UNPOWERED — RECOVER ITS COBALT CRYSTAL`);return;}levelState.nodes[node]=true;completeTask(250);updateHud();sound("complete");burst(data.nodes[node],378,"#6cecf1",28);toast(`CORE ENERGY NODE 0${node+1} RESTORED`);return;}
 			if(!levelState.nodes.every(Boolean)){toast("RESTORE ALL THREE ENERGY NODES BEFORE OPENING THE CORE VALVES");return;}
 			const valveIndex=levelState.valves.findIndex((active,index)=>!active&&Math.abs(x-data.valves[index])<55);
-			if(valveIndex>=0){levelState.valves[valveIndex]=true;levelState.pressure=22+valveIndex*9;state.score+=100;updateHud();sound("interact");burst(data.valves[valveIndex],375,"#efb85e",18);toast(`CORE VALVE 0${valveIndex+1} ENGAGED`);if(levelState.valves.every(Boolean)){levelState.pressureStarted=null;levelState.pressure=54;toast("ALL FOUR VALVES LINKED — HOLD THE PRESSURE IN SAFE");}return;}
+			if(valveIndex>=0){levelState.valves[valveIndex]=true;levelState.pressure=22+valveIndex*9;completeTask(100);updateHud();sound("interact");burst(data.valves[valveIndex],375,"#efb85e",18);toast(`CORE VALVE 0${valveIndex+1} ENGAGED`);if(levelState.valves.every(Boolean)){levelState.pressureStarted=null;levelState.pressure=54;toast("ALL FOUR VALVES LINKED — HOLD THE PRESSURE IN SAFE");}return;}
 			if(!levelState.valves.every(Boolean)){toast("ACTIVATE ALL FOUR CORE VALVES FIRST");return;}
 			if(!levelState.stabilized){toast("CORE ARRAY UNSTABLE — HOLD THE PRESSURE IN THE SAFE BAND");return;}
 			if(!levelState.trays[0]&&Math.abs(x-data.tray[0])<58){
 				if(!levelState.process){levelState.process={index:0,elapsed:0,progress:0};updateHud();sound("interact");toast("FINAL TRAY CYCLE STARTED — PRESS E IN THE CYAN WINDOW");return;}
-				if(levelState.process.progress>=.58&&levelState.process.progress<=.82){levelState.trays[0]=true;levelState.process=null;state.score+=500;updateHud();sound("complete");burst(data.tray[0],380,"#d5fff5",32);toast("FINAL STERILIZATION VERIFIED — CORE ARRAY RESTORED");}
+				if(levelState.process.progress>=.58&&levelState.process.progress<=.82){levelState.trays[0]=true;levelState.process=null;completeTask(500);updateHud();sound("complete");burst(data.tray[0],380,"#d5fff5",32);toast("FINAL STERILIZATION VERIFIED — CORE ARRAY RESTORED");}
 				else{levelState.process={index:0,elapsed:0,progress:0};sound("hurt");toast("TIMING MISSED — FINAL TRAY RESET, RETRY THE CYCLE");}
 				return;
 			}
 			toast("NO ACTIVE CORE CONTROL IN RANGE");return;
 		}
-		if(!levelState.valve&&Math.abs(x-data.valve[0])<52){levelState.valve=true;updateHud();sound("interact");burst(data.valve[0],380,"#60e8df",16);toast("PRESSURE VALVE PRIMED — LINE STABLE");return;}
-		if(!levelState.tray&&Math.abs(x-data.tray[0])<52){if(!levelState.valve){toast("TRAY SEALED — PRIME THE PRESSURE VALVE FIRST");return;}levelState.tray=true;updateHud();sound("interact");burst(data.tray[0],382,"#b3fff0",20);toast("STERILIZATION COMPLETE — LIFT RELEASED");return;}
+		if(!levelState.valve&&Math.abs(x-data.valve[0])<52){levelState.valve=true;completeTask(100);updateHud();sound("interact");burst(data.valve[0],380,"#60e8df",16);toast("PRESSURE VALVE PRIMED — LINE STABLE");return;}
+		if(!levelState.tray&&Math.abs(x-data.tray[0])<52){if(!levelState.valve){toast("TRAY SEALED — PRIME THE PRESSURE VALVE FIRST");return;}levelState.tray=true;completeTask(150);updateHud();sound("interact");burst(data.tray[0],382,"#b3fff0",20);toast("STERILIZATION COMPLETE — LIFT RELEASED");return;}
 		toast("NO SERVICE PANEL IN RANGE");
 	}
 	function finishLevel(){
-		state.running=false;state.completed++;state.score+=1000;
+		state.running=false;state.completed++;awardScore(1000);
 		state.unlocked=Math.max(state.unlocked,Math.min(levelData.length,state.level+2));
 		localStorage.setItem("cam-unlocked",String(state.unlocked));sound("complete");
 		const last=state.level===levelData.length-1,elapsed=Math.floor((performance.now()-levelState.startTime)/1000);
