@@ -119,7 +119,7 @@
 	function makeLevelState(index) {
 		const data = levelData[index];
 		const startTime = performance.now();
-		return { valve: false, tray: false, valves: (data.valves || []).map(() => false), machines: (data.machines || []).map(() => false), trays: (data.trays || []).map(() => false), stabilized: false, pressure: 12, pressureBand: "LOW", stable: 0, pressureAttempt: 0, pressureStarted: null, autoclaves: (data.autoclaves || []).map(() => false), nodes: (data.nodes || []).map(() => false), crystals: (data.crystals || []).map((x) => ({ x, collected: false })), autoclave: false, process: null, movers: (data.movers || []).map((mover) => ({ ...mover, offset: 0, tremorBlend: 0 })), barrierPhases: [], ventPhases: [], tremor: { mode: "idle", timer: 7, remaining: 0 }, checkpoint: 0, hudTimer: 0, lastWarning: 0, hazards: data.hazards.map(([x,y,w,h,type],i) => ({x,y,w,h,type,phase:i*2.7,active:false,warning:false})), pulse: 0, startTime, timerStartTime: startTime, timerStarted: false, timeLimit: difficulties[state.difficulty].timeLimit, hits: 0 };
+		return { valve: false, tray: false, valves: (data.valves || []).map(() => false), machines: (data.machines || []).map(() => false), trays: (data.trays || []).map(() => false), stabilized: false, pressure: 12, pressureBand: "LOW", stable: 0, pressureAttempt: 0, pressureStarted: null, autoclaves: (data.autoclaves || []).map(() => false), nodes: (data.nodes || []).map(() => false), crystals: (data.crystals || []).map((x) => ({ x, collected: false })), autoclave: false, process: null, movers: (data.movers || []).map((mover) => ({ ...mover, offset: 0, tremorBlend: 0 })), barrierPhases: [], ventPhases: [], tremor: { mode: "idle", timer: 7, remaining: 0 }, checkpoint: 0, hudTimer: 0, lastWarning: 0, hazards: data.hazards.map(([x,y,w,h,type],i) => ({x,y,w,h,type,phase:i*2.7,active:false,warning:false})), pulse: 0, startTime, timerStartTime: startTime, timerStarted: false, timeLimit: difficulties[state.difficulty].timeLimit, scoreAtStart: state.score, hits: 0 };
 	}
 	function startLevel(index) {
 		if (index >= state.unlocked) { toast("SECTOR LOCKED — COMPLETE THE PRIOR DESCENT"); return; }
@@ -335,7 +335,7 @@
 		data.platforms.forEach(([x,y,w,h],index)=>{const mover=levelState.movers.find(item=>item.platform===index),platformY=y+(mover?mover.offset:0),sx=x-cam;if(sx+w>=0&&sx<=W)drawPlatform(sx,platformY,w,h);});
 		if(state.level===1){
 			data.autoclaves.forEach((x,index)=>drawAutoclave(x-cam,394,index,levelState.autoclaves[index]));
-			data.trays.forEach((x,index)=>drawTray(x-cam,394,index,levelState.trays[index]));
+			data.trays.forEach((x,index)=>drawIndustrialTray(x-cam,394,index,levelState.trays[index]));
 			const elapsed=(performance.now()-levelState.startTime)/1000;
 			data.barriers.forEach((barrier,index)=>drawBarrier(barrier,index,elapsed,cam));
 			data.vents.forEach((vent,index)=>drawSteamVent(vent,index,elapsed,cam));
@@ -564,18 +564,19 @@
 	}
 	function finishLevel(){
 		state.running=false;state.completed++;awardScore(1000);
+		const scoreEarned=state.score-levelState.scoreAtStart;
 		state.unlocked=Math.max(state.unlocked,Math.min(levelData.length,state.level+2));
 		localStorage.setItem("cam-unlocked",String(state.unlocked));sound("complete");
 		const last=state.level===levelData.length-1,elapsed=Math.floor((performance.now()-levelState.startTime)/1000);
 		if(last){
-			$("victory-stats").innerHTML=`<div>FINAL SCORE<br><strong>${state.score.toLocaleString()}</strong></div><div>CRYSTALS<br><strong>${state.campaignCrystals}</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
+			$("victory-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>FINAL SCORE<br><strong>${state.score.toLocaleString()}</strong></div><div>CRYSTALS<br><strong>${state.campaignCrystals}</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
 			state.shake=state.shakeEnabled?8:0;burst(levelData[state.level].array,375,"#72f3ed",64);showScreen("victory-screen");return;
 		}
 		$("result-kicker").textContent="SHIFT REPORT / COMPLETE";
 		$("result-title").innerHTML="SECTOR<br><span>STABLE.</span>";
 		$("result-copy").textContent="Pressure is holding. The colony lives another day.";
-		$("result-stats").innerHTML=`<div>ORE STRIKES<br><strong>${levelState.hits}</strong></div><div>DEPTH CLEARED<br><strong>${String(state.level+1).padStart(2,"0")} / 05</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
-		$("result-button").innerHTML='<span>NEXT DESCENT</span><span class="button-arrow">↗</span>';
+		$("result-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>ORE STRIKES<br><strong>${levelState.hits}</strong></div><div>DEPTH CLEARED<br><strong>${String(state.level+1).padStart(2,"0")} / 05</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
+		$("result-button").innerHTML='<span>CONTINUE</span><span class="button-arrow">↗</span>';
 		$("result-button").onclick=()=>startLevel(state.level+1);showScreen("result-screen");
 	}
 	function render(){ctx.save();if(!state.paused&&state.shake>0&&state.shakeEnabled)ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);drawBackground();if(["game-screen","pause-screen","result-screen","victory-screen","gameover-screen"].includes(state.screen)&&levelState)drawWorld();ctx.restore();}
