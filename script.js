@@ -190,8 +190,15 @@
 		const startTime = performance.now();
 		return { valve: false, tray: false, valves: (data.valves || []).map(() => false), machines: (data.machines || []).map(() => false), trays: (data.trays || []).map(() => false), stabilized: false, pressure: 12, pressureBand: "LOW", stable: 0, pressureAttempt: 0, pressureStarted: null, autoclaves: (data.autoclaves || []).map(() => false), nodes: (data.nodes || []).map(() => false), crystals: (data.crystals || []).map((x) => ({ x, collected: false })), autoclave: false, process: null, movers: (data.movers || []).map((mover) => ({ ...mover, offset: 0, tremorBlend: 0 })), barrierPhases: [], ventPhases: [], tremor: { mode: "idle", timer: 7, remaining: 0 }, checkpoint: 0, hudTimer: 0, lastWarning: 0, hazards: data.hazards.map(([x,y,w,h,type],i) => ({x,y,w,h,type,phase:i*2.7,active:false,warning:false})), pulse: 0, startTime, timerStartTime: startTime, timerStarted: false, timeLimit: difficulties[state.difficulty].timeLimit, scoreAtStart: state.score, hits: 0 };
 	}
+	function requestLandscapeOrientation() {
+		if (!window.matchMedia("(pointer: coarse)").matches) return;
+		const orientation = window.screen.orientation;
+		if (typeof orientation?.lock !== "function") return;
+		try { orientation.lock("landscape").catch(() => {}); } catch {}
+	}
 	function startLevel(index) {
 		if (index >= state.unlocked) { toast("SECTOR LOCKED — COMPLETE THE PRIOR DESCENT"); return; }
+		requestLandscapeOrientation();
 		if (index === 0) { state.campaignCrystals = 0; state.score = 0; state.completedTasks = 0; updateScoreboard(); }
 		$("gameover-copy").textContent = "Three strikes. Your secured checkpoint is still available.";
 		state.level = index;
@@ -677,6 +684,12 @@
 	function render(){ctx.save();if(state.animationsEnabled&&!state.paused&&state.shake>0&&state.shakeEnabled)ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);drawBackground();if(["game-screen","pause-screen","result-screen","victory-screen","gameover-screen"].includes(state.screen)&&levelState)drawWorld();ctx.restore();}
 	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else if(!state.paused){if(state.animationsEnabled)state.time+=dt*1000;if(state.screen==="menu-screen"&&state.animationsEnabled)state.camera+=dt*9;}render();requestAnimationFrame(frame);}
 
+	function syncLandscapeViewport(){
+		const viewport=window.visualViewport,width=Math.max(1,viewport?.width||window.innerWidth),height=Math.max(1,viewport?.height||window.innerHeight),portrait=height>width;
+		const root=document.documentElement,shell=document.querySelector(".game-shell"),shellStyles=getComputedStyle(shell),header=parseFloat(shellStyles.getPropertyValue("--shell-header"))||38,footer=parseFloat(shellStyles.getPropertyValue("--shell-footer"))||22;
+		const shellWidth=portrait?height:width,frameHeight=Math.max(1,(portrait?width:height)-header-footer),contentWidth=Math.min(shellWidth,frameHeight*W/H);
+		root.style.setProperty("--viewport-width",`${width}px`);root.style.setProperty("--viewport-height",`${height}px`);root.style.setProperty("--game-content-width",`${contentWidth}px`);
+	}
 	function initAmbient(){state.ambient=Array.from({length:42},(_,i)=>({x:Math.random()*W,y:Math.random()*H,size:Math.random()<.2?2:1,speed:.08+Math.random()*.28,alpha:.12+Math.random()*.35,phase:i,color:Math.random()<.25?"#61dfd6":"#d4ba81"}));}
 	function toggleSetting(button,key){
 		state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));persistSetting(key);
@@ -701,5 +714,6 @@
 	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="how-screen")closeHelp();else if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
 	document.querySelectorAll("[data-control]").forEach((button)=>{const control=button.dataset.control;button.addEventListener("pointerdown",(event)=>{event.preventDefault();button.setPointerCapture(event.pointerId);state.touch[control]=true;});["pointerup","pointercancel","lostpointercapture"].forEach((name)=>button.addEventListener(name,()=>state.touch[control]=false));});
+	syncLandscapeViewport();window.addEventListener("resize",syncLandscapeViewport);window.visualViewport?.addEventListener("resize",syncLandscapeViewport);window.screen.orientation?.addEventListener("change",syncLandscapeViewport);
 	initAmbient();requestAnimationFrame(frame);
 })();

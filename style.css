@@ -269,3 +269,57 @@
 	.menu-screen-premium :is(.primary-button,.secondary-button,.text-button,.difficulty-option,.button-arrow){transition:none!important}
 	.overlay-screen.is-visible{animation:none!important}
 }
+
+html,body{width:100%;height:100%;min-height:0;overflow:hidden}
+body{display:block;padding:0}
+.game-shell{--shell-header:38px;--shell-footer:22px;display:grid;grid-template-rows:var(--shell-header) minmax(0,1fr) var(--shell-footer);gap:0;width:var(--viewport-width,100vw);max-width:none;height:var(--viewport-height,100dvh);margin:0}
+.topbar{height:var(--shell-header);padding:0 clamp(12px,2vw,28px)}
+.game-frame{width:100%;height:100%;min-height:0;aspect-ratio:auto;margin:0;border:0;box-shadow:none}
+.game-frame canvas{object-fit:contain}
+.screen{top:0;right:0;bottom:auto;left:0;width:min(100%,var(--game-content-width,100%));height:100%;margin-inline:auto}
+.site-footer{height:var(--shell-footer);padding:0 clamp(12px,2vw,28px);display:flex;align-items:center;justify-content:space-between}
+@media(orientation:portrait){
+	.game-shell{position:fixed;top:50%;left:50%;width:var(--viewport-height,100vh);height:var(--viewport-width,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center}
+}
+@media(pointer:coarse){.touch-controls{display:flex}}
+@media(max-height:560px){
+	.game-shell{--shell-header:32px;--shell-footer:20px}
+	.topbar{font-size:8px}
+	.menu-screen-premium .menu-copy{top:2%;left:6%;width:min(58%,390px)}
+	.menu-screen-premium .menu-copy h1{font-size:clamp(32px,8vh,44px);margin:6px 0 5px}
+	.menu-screen-premium .menu-subtitle{font-size:9px;line-height:1.45}
+	.difficulty-picker{margin-top:6px}
+	.menu-screen-premium .menu-actions{margin-top:7px}
+	.menu-screen-premium .primary-button{min-height:36px}
+	.menu-screen-premium .secondary-button{min-height:30px}
+	.menu-screen-premium .text-button{min-height:26px}
+	.menu-caption,.version-tag{bottom:2%}
+	.menu-caption{right:3%;left:auto;bottom:6%;width:min(190px,32%);display:grid;gap:4px;justify-items:end;text-align:right}
+	.version-tag{right:3%}
+	#tutorial-screen .dialog-panel{padding:12px 18px 14px}
+	#tutorial-screen .dialog-top{margin-bottom:8px}
+	#tutorial-screen h2{font-size:clamp(28px,8vh,34px);line-height:.82}
+	#tutorial-screen .guide-grid{gap:6px;margin:10px 0 8px}
+	#tutorial-screen .warning-note{margin-bottom:8px;padding:6px 9px}
+	#tutorial-screen .warning-note p{font-size:8px;line-height:1.35}
+	#tutorial-screen .dialog-action{height:34px;margin-top:8px}
+}
+@media(orientation:portrait) and (max-width:460px){
+	.game-shell{--shell-header:30px;--shell-footer:18px}
+	.topbar{font-size:7px;letter-spacing:.6px}
+	.menu-screen-premium .menu-copy{top:3%;left:5%;width:89%}
+	.menu-screen-premium .menu-copy h1{font-size:clamp(25px,7vw,34px);line-height:.78;margin:6px 0 5px}
+	.menu-screen-premium .menu-subtitle{font-size:7px;line-height:1.3}
+	.difficulty-picker{margin-top:5px}
+	.difficulty-picker legend{margin-bottom:3px}
+	.menu-screen-premium .difficulty-option{height:23px}
+	.difficulty-summary{min-height:8px;margin-top:3px;font-size:6px}
+	.menu-screen-premium .menu-actions{width:min(260px,100%);margin-top:4px}
+	.menu-screen-premium .button-row{gap:4px;margin-top:5px}
+	.menu-screen-premium .button-row.lower-row{gap:5px;margin-top:4px}
+	.menu-screen-premium .primary-button{min-height:30px}
+	.menu-screen-premium .secondary-button{min-height:26px;padding:0 5px;font-size:7px}
+	.menu-screen-premium .text-button{min-height:22px;font-size:7px}
+	.menu-caption{right:3%;left:auto;bottom:6%;width:min(190px,32%);display:grid;gap:4px;justify-items:end;text-align:right}
+	.version-tag{right:3%;bottom:2%}
+}
