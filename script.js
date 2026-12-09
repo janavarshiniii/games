@@ -727,20 +727,26 @@
 		toast("NO SERVICE PANEL IN RANGE");
 	}
 	function finishLevel(){
+		if(!levelState||levelState.completionHandled)return;
+		levelState.completionHandled=true;
 		state.running=false;state.completed++;awardScore(1000);
 		const scoreEarned=state.score-levelState.scoreAtStart;
 		state.unlocked=Math.max(state.unlocked,Math.min(levelData.length,state.level+2));
 		writeStoredValue("cam-unlocked",state.unlocked);sound("levelComplete");
 		const last=state.level===levelData.length-1,elapsed=Math.floor((performance.now()-levelState.startTime)/1000);
+		const rating=levelState.hits===0?3:levelState.hits===1?2:1,stars="★".repeat(rating)+"☆".repeat(3-rating);
 		if(last){
 			$("victory-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>FINAL SCORE<br><strong>${state.score.toLocaleString()}</strong></div><div>CRYSTALS<br><strong>${state.campaignCrystals}</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
+			$("victory-stars").textContent=stars;$("victory-stars").setAttribute("aria-label",`${rating} out of 3 stars`);
 			state.shake=state.shakeEnabled?8:0;burst(levelData[state.level].array,375,"#72f3ed",64);showScreen("victory-screen");return;
 		}
-		$("result-kicker").textContent="SHIFT REPORT / COMPLETE";
-		$("result-title").innerHTML="SECTOR<br><span>STABLE.</span>";
-		$("result-copy").textContent="Pressure is holding. The colony lives another day.";
+		$("result-kicker").textContent=`LEVEL ${String(state.level+1).padStart(2,"0")} / REPORT COMPLETE`;
+		$("result-title").innerHTML="LEVEL<br><span>COMPLETE.</span>";
+		$("result-copy").textContent="Sector secured. Your next descent is authorized.";
+		$("result-final-score").textContent=state.score.toLocaleString();
 		$("result-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>ORE STRIKES<br><strong>${levelState.hits}</strong></div><div>DEPTH CLEARED<br><strong>${String(state.level+1).padStart(2,"0")} / 05</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
-		$("result-button").innerHTML='<span>CONTINUE</span><span class="button-arrow">↗</span>';
+		$("result-stars").textContent=stars;$("result-stars").setAttribute("aria-label",`${rating} out of 3 stars`);
+		$("result-button").innerHTML='<span>NEXT LEVEL</span><span class="button-arrow">↗</span>';
 		$("result-button").onclick=()=>startLevel(state.level+1);showScreen("result-screen");
 	}
 	function render(){ctx.save();if(state.animationsEnabled&&!state.paused&&state.shake>0&&state.shakeEnabled)ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);drawBackground();if(["game-screen","pause-screen","result-screen","victory-screen","gameover-screen"].includes(state.screen)&&levelState)drawWorld();ctx.restore();}
@@ -764,6 +770,7 @@
 	document.querySelectorAll("[data-close]").forEach((button)=>button.addEventListener("click",()=>showScreen("menu-screen")));
 	$("pause-button").addEventListener("click",pauseGame);$("resume-button").addEventListener("click",resumeGame);$("restart-button").addEventListener("click",()=>{startLevel(state.level);$("pause-button").focus();});$("return-menu-button").addEventListener("click",()=>{showScreen("menu-screen");$("play-button").focus();});
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("restart-game-button").addEventListener("click",()=>startLevel(0));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
+	$("result-replay-button").addEventListener("click",()=>startLevel(state.level));$("result-menu-button").addEventListener("click",()=>{showScreen("menu-screen");$("play-button").focus();});$("victory-replay-button").addEventListener("click",()=>startLevel(state.level));
 	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("sound-button").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));$("animations-toggle").addEventListener("click",()=>toggleSetting($("animations-toggle"),"animationsEnabled"));
 	$("volume-slider").addEventListener("input",()=>{state.volume=Number($("volume-slider").value);writeStoredValue("cam-volume",state.volume);applyVolume();});
 	$("brightness-slider").addEventListener("input",()=>{state.brightness=Number($("brightness-slider").value);writeStoredValue("cam-brightness",state.brightness);applyBrightness();});
