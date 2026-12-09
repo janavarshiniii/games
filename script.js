@@ -20,18 +20,33 @@
 		medium: { label: "MEDIUM", timeLimit: 300, scoreMultiplier: 1, pressureMin: 46, pressureMax: 64, pressureHoldSeconds: 4.5, trayWindows: [[.58,.82],[.62,.82],[.55,.75]], summary: "5:00 TIME · STANDARD TASK TIMING · 1× SCORE" },
 		hard: { label: "HARD", timeLimit: 240, scoreMultiplier: 1.5, pressureMin: 50, pressureMax: 58, pressureHoldSeconds: 1.8, trayWindows: [[.68,.74],[.7,.76],[.66,.72]], summary: "4:00 TIME · PRECISION TASK TIMING · 1.5× SCORE" }
 	};
-	const savedDifficulty = localStorage.getItem("cam-difficulty");
+	function readStoredValue(key) {
+		try { return window.localStorage.getItem(key); } catch { return null; }
+	}
+	function writeStoredValue(key, value) {
+		try { window.localStorage.setItem(key, String(value)); return true; } catch { return false; }
+	}
+	function removeStoredValue(key) {
+		try { window.localStorage.removeItem(key); return true; } catch { return false; }
+	}
+	function storedInteger(key, fallback, minimum, maximum) {
+		const raw = readStoredValue(key);
+		if (raw === null || !/^\d+$/.test(raw)) return fallback;
+		const value = Number(raw);
+		return Number.isSafeInteger(value) && value >= minimum && value <= maximum ? value : fallback;
+	}
+	const savedDifficulty = readStoredValue("cam-difficulty");
 	const initialDifficulty = Object.prototype.hasOwnProperty.call(difficulties, savedDifficulty) ? savedDifficulty : "medium";
 	function storedToggle(key, fallback) {
-		const stored = localStorage.getItem(key);
+		const stored = readStoredValue(key);
 		return stored === null ? fallback : stored === "true";
 	}
 	function storedRange(key, fallback, min, max) {
-		const raw = localStorage.getItem(key);
+		const raw = readStoredValue(key);
 		const stored = Number(raw);
 		return raw !== null && Number.isFinite(stored) ? Math.max(min, Math.min(max, stored)) : fallback;
 	}
-	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), difficulty: initialDifficulty, running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: storedToggle("cam-shake-enabled", true), animationsEnabled: storedToggle("cam-animations-enabled", true), volume: storedRange("cam-volume", 70, 0, 100), brightness: storedRange("cam-brightness", 100, 70, 130), musicEnabled: storedToggle("cam-music-enabled", true), effectsEnabled: storedToggle("cam-effects-enabled", true), footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
+	const state = { screen: "menu-screen", level: 0, unlocked: storedInteger("cam-unlocked", 1, 1, levelData.length), difficulty: initialDifficulty, running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: storedToggle("cam-shake-enabled", true), animationsEnabled: storedToggle("cam-animations-enabled", true), volume: storedRange("cam-volume", 70, 0, 100), brightness: storedRange("cam-brightness", 100, 70, 130), musicEnabled: storedToggle("cam-music-enabled", true), effectsEnabled: storedToggle("cam-effects-enabled", true), footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: storedInteger("cam-high-score", 0, 0, Number.MAX_SAFE_INTEGER) };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
 	let audioMuted = storedToggle("cam-audio-muted", false);
@@ -41,6 +56,7 @@
 	function updateScoreboard() {
 		$("current-score").textContent = state.score.toLocaleString();
 		$("high-score").textContent = state.highScore.toLocaleString();
+		$("menu-high-score").textContent = state.highScore.toLocaleString();
 		$("completed-tasks").textContent = String(state.completedTasks);
 		$("active-difficulty").textContent = difficulties[state.difficulty].label;
 		$("shift-time").textContent = levelState ? formatTime(levelState.timeLimit - (levelState.timerStarted ? (performance.now() - levelState.timerStartTime) / 1000 : 0)) : "--:--";
@@ -49,9 +65,22 @@
 		state.score += Math.round(points * difficulties[state.difficulty].scoreMultiplier);
 		if (state.score > state.highScore) {
 			state.highScore = state.score;
-			localStorage.setItem("cam-high-score", String(state.highScore));
+			writeStoredValue("cam-high-score", state.highScore);
 		}
 		updateScoreboard();
+	}
+	function resetProgress() {
+		if (!window.confirm("Reset your best score and unlocked sector progress? This cannot be undone.")) return;
+		state.highScore = 0;
+		state.unlocked = 1;
+		state.score = 0;
+		state.completed = 0;
+		state.completedTasks = 0;
+		state.campaignCrystals = 0;
+		removeStoredValue("cam-high-score");
+		removeStoredValue("cam-unlocked");
+		updateScoreboard();
+		toast("BEST SCORE AND SECTOR PROGRESS RESET");
 	}
 	function completeTask(points) {
 		state.completedTasks++;
@@ -84,7 +113,7 @@
 	function selectDifficulty(difficulty) {
 		if (!Object.prototype.hasOwnProperty.call(difficulties, difficulty)) return;
 		state.difficulty = difficulty;
-		localStorage.setItem("cam-difficulty", difficulty);
+		writeStoredValue("cam-difficulty", difficulty);
 		document.querySelectorAll("[data-difficulty]").forEach((button) => {
 			button.setAttribute("aria-pressed", String(button.dataset.difficulty === difficulty));
 		});
@@ -135,9 +164,30 @@
 		effectsRow.after(row);
 		button.addEventListener("click", toggleAudioMute);
 	}
+	function createProgressControl() {
+		const applyButton = $("settings-screen").querySelector(".dialog-action");
+		if (!applyButton) return;
+		const row = document.createElement("div");
+		row.className = "setting-row reset-progress-row";
+		const description = document.createElement("div");
+		const title = document.createElement("strong");
+		const detail = document.createElement("small");
+		const button = document.createElement("button");
+		title.textContent = "Saved game progress";
+		detail.textContent = "Clear best score and unlocked sectors";
+		button.type = "button";
+		button.className = "secondary-button reset-progress-button";
+		button.id = "reset-progress-button";
+		button.textContent = "RESET";
+		button.setAttribute("aria-label", "Reset saved score and level progress");
+		description.append(title, detail);
+		row.append(description, button);
+		applyButton.before(row);
+		button.addEventListener("click", resetProgress);
+	}
 	function toggleAudioMute() {
 		audioMuted = !audioMuted;
-		localStorage.setItem("cam-audio-muted", String(audioMuted));
+		writeStoredValue("cam-audio-muted", audioMuted);
 		const button = $("mute-toggle");
 		button.classList.toggle("is-on", audioMuted);
 		button.setAttribute("aria-checked", String(audioMuted));
@@ -147,7 +197,7 @@
 	}
 	function persistSetting(key) {
 		const storageKeys = { musicEnabled: "cam-music-enabled", effectsEnabled: "cam-effects-enabled", shakeEnabled: "cam-shake-enabled", animationsEnabled: "cam-animations-enabled" };
-		localStorage.setItem(storageKeys[key], String(state[key]));
+		writeStoredValue(storageKeys[key], state[key]);
 	}
 	function showScreen(id) {
 		if (id === "game-screen" && levelState && (!levelState.timerStarted || state.screen === "tutorial-screen")) {
@@ -668,7 +718,7 @@
 		state.running=false;state.completed++;awardScore(1000);
 		const scoreEarned=state.score-levelState.scoreAtStart;
 		state.unlocked=Math.max(state.unlocked,Math.min(levelData.length,state.level+2));
-		localStorage.setItem("cam-unlocked",String(state.unlocked));sound("levelComplete");
+		writeStoredValue("cam-unlocked",state.unlocked);sound("levelComplete");
 		const last=state.level===levelData.length-1,elapsed=Math.floor((performance.now()-levelState.startTime)/1000);
 		if(last){
 			$("victory-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>FINAL SCORE<br><strong>${state.score.toLocaleString()}</strong></div><div>CRYSTALS<br><strong>${state.campaignCrystals}</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
@@ -698,17 +748,17 @@
 		updateSoundButton();
 	}
 	function updateSoundButton(){const button=$("sound-button");button.textContent=state.effectsEnabled?"♫":"♪";button.setAttribute("aria-pressed",String(state.effectsEnabled));button.setAttribute("aria-label",state.effectsEnabled?"Turn sound effects off":"Turn sound effects on");button.title=`Sound effects ${state.effectsEnabled?"on":"off"}`;}
-	$("play-button").addEventListener("click",()=>{startLevel(0);if(!localStorage.getItem("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>{$("play-button").click();helpOpener=null;$($("tutorial-screen").classList.contains("is-visible")?"tutorial-start":"pause-button").focus();});$("tutorial-start").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",openHelp);$("help-hud-button").addEventListener("click",openHelp);$("pause-help-button").addEventListener("click",openHelp);$("help-close-button").addEventListener("click",closeHelp);$("how-screen").addEventListener("click",(event)=>{if(event.target===$("how-screen"))closeHelp();});$("how-screen").addEventListener("keydown",(event)=>{if(event.key!=="Tab")return;const buttons=$("how-screen").querySelectorAll("button:not([disabled])"),first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
+	$("play-button").addEventListener("click",()=>{startLevel(0);if(!readStoredValue("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>{$("play-button").click();helpOpener=null;$($("tutorial-screen").classList.contains("is-visible")?"tutorial-start":"pause-button").focus();});$("tutorial-start").addEventListener("click",()=>{writeStoredValue("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{writeStoredValue("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",openHelp);$("help-hud-button").addEventListener("click",openHelp);$("pause-help-button").addEventListener("click",openHelp);$("help-close-button").addEventListener("click",closeHelp);$("how-screen").addEventListener("click",(event)=>{if(event.target===$("how-screen"))closeHelp();});$("how-screen").addEventListener("keydown",(event)=>{if(event.key!=="Tab")return;const buttons=$("how-screen").querySelectorAll("button:not([disabled])"),first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
 	document.querySelectorAll("[data-close]").forEach((button)=>button.addEventListener("click",()=>showScreen("menu-screen")));
 	$("pause-button").addEventListener("click",()=>showScreen("pause-screen"));$("resume-button").addEventListener("click",()=>showScreen("game-screen"));$("restart-button").addEventListener("click",()=>startLevel(state.level));$("return-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("restart-game-button").addEventListener("click",()=>startLevel(0));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("sound-button").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));$("animations-toggle").addEventListener("click",()=>toggleSetting($("animations-toggle"),"animationsEnabled"));
-	$("volume-slider").addEventListener("input",()=>{state.volume=Number($("volume-slider").value);localStorage.setItem("cam-volume",String(state.volume));applyVolume();});
-	$("brightness-slider").addEventListener("input",()=>{state.brightness=Number($("brightness-slider").value);localStorage.setItem("cam-brightness",String(state.brightness));applyBrightness();});
+	$("volume-slider").addEventListener("input",()=>{state.volume=Number($("volume-slider").value);writeStoredValue("cam-volume",state.volume);applyVolume();});
+	$("brightness-slider").addEventListener("input",()=>{state.brightness=Number($("brightness-slider").value);writeStoredValue("cam-brightness",state.brightness);applyBrightness();});
 	document.addEventListener("click", (event) => { if (event.target instanceof Element && event.target.closest("#menu-screen button, .overlay-screen button, .hud-icon, #sound-button, #home-button")) sound("menu"); }, true);
 	document.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => selectDifficulty(button.dataset.difficulty)));
 	selectDifficulty(initialDifficulty);
-	createMuteControl();applyVolume();applyBrightness();syncSettingToggles();
+	createMuteControl();createProgressControl();applyVolume();applyBrightness();syncSettingToggles();
 	updateSoundButton();
 	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="how-screen")closeHelp();else if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
