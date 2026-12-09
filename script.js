@@ -686,9 +686,8 @@
 
 	function syncLandscapeViewport(){
 		const viewport=window.visualViewport,width=Math.max(1,viewport?.width||window.innerWidth),height=Math.max(1,viewport?.height||window.innerHeight),portrait=height>width;
-		const root=document.documentElement,shell=document.querySelector(".game-shell"),shellStyles=getComputedStyle(shell),header=parseFloat(shellStyles.getPropertyValue("--shell-header"))||38,footer=parseFloat(shellStyles.getPropertyValue("--shell-footer"))||22;
-		const shellWidth=portrait?height:width,frameHeight=Math.max(1,(portrait?width:height)-header-footer),contentWidth=Math.min(shellWidth,frameHeight*W/H);
-		root.style.setProperty("--viewport-width",`${width}px`);root.style.setProperty("--viewport-height",`${height}px`);root.style.setProperty("--game-content-width",`${contentWidth}px`);
+		const root=document.documentElement,shellWidth=portrait?height:width,frameHeight=portrait?width:height,contentWidth=Math.min(shellWidth,frameHeight*W/H),contentHeight=contentWidth*H/W;
+		root.style.setProperty("--viewport-width",`${width}px`);root.style.setProperty("--viewport-height",`${height}px`);root.style.setProperty("--game-content-width",`${contentWidth}px`);root.style.setProperty("--game-content-height",`${contentHeight}px`);
 	}
 	function initAmbient(){state.ambient=Array.from({length:42},(_,i)=>({x:Math.random()*W,y:Math.random()*H,size:Math.random()<.2?2:1,speed:.08+Math.random()*.28,alpha:.12+Math.random()*.35,phase:i,color:Math.random()<.25?"#61dfd6":"#d4ba81"}));}
 	function toggleSetting(button,key){

@@ -270,20 +270,22 @@
 	.overlay-screen.is-visible{animation:none!important}
 }
 
-html,body{width:100%;height:100%;min-height:0;overflow:hidden}
-body{display:block;padding:0}
-.game-shell{--shell-header:38px;--shell-footer:22px;display:grid;grid-template-rows:var(--shell-header) minmax(0,1fr) var(--shell-footer);gap:0;width:var(--viewport-width,100vw);max-width:none;height:var(--viewport-height,100dvh);margin:0}
-.topbar{height:var(--shell-header);padding:0 clamp(12px,2vw,28px)}
-.game-frame{width:100%;height:100%;min-height:0;aspect-ratio:auto;margin:0;border:0;box-shadow:none}
+html,body{width:100%;height:100dvh;min-height:100dvh;overflow:hidden}
+body{display:block;padding:0;background:#050c10}
+.game-shell{position:relative;width:100vw;max-width:none;height:100dvh;margin:0;overflow:hidden}
+.topbar{position:absolute;z-index:10;top:0;right:0;left:0;height:38px;padding:0 clamp(12px,2vw,28px);background:linear-gradient(180deg,rgba(5,12,16,.88),transparent)}
+.game-frame{position:absolute;inset:0;width:100%;height:100%;min-height:0;aspect-ratio:auto;margin:0;border:0;box-shadow:none;background:#071116}
 .game-frame canvas{object-fit:contain}
-.screen{top:0;right:0;bottom:auto;left:0;width:min(100%,var(--game-content-width,100%));height:100%;margin-inline:auto}
-.site-footer{height:var(--shell-footer);padding:0 clamp(12px,2vw,28px);display:flex;align-items:center;justify-content:space-between}
+.screen{top:50%;right:auto;bottom:auto;left:50%;width:var(--game-content-width,100vw);height:var(--game-content-height,100dvh);margin:0;translate:-50% -50%;transform:none}
+.overlay-screen .dialog-panel{max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain}
+.site-footer{position:absolute;z-index:10;right:0;bottom:0;left:0;height:22px;padding:0 clamp(12px,2vw,28px);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(0deg,rgba(5,12,16,.88),transparent)}
 @media(orientation:portrait){
-	.game-shell{position:fixed;top:50%;left:50%;width:var(--viewport-height,100vh);height:var(--viewport-width,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center}
+	.game-shell{position:fixed;top:50%;left:50%;width:var(--viewport-height,100dvh);height:var(--viewport-width,100vw);transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center}
 }
 @media(pointer:coarse){.touch-controls{display:flex}}
 @media(max-height:560px){
-	.game-shell{--shell-header:32px;--shell-footer:20px}
+	.topbar{height:32px}
+	.site-footer{height:20px}
 	.topbar{font-size:8px}
 	.menu-screen-premium .menu-copy{top:2%;left:6%;width:min(58%,390px)}
 	.menu-screen-premium .menu-copy h1{font-size:clamp(32px,8vh,44px);margin:6px 0 5px}
@@ -305,7 +307,8 @@ body{display:block;padding:0}
 	#tutorial-screen .dialog-action{height:34px;margin-top:8px}
 }
 @media(orientation:portrait) and (max-width:460px){
-	.game-shell{--shell-header:30px;--shell-footer:18px}
+	.topbar{height:30px}
+	.site-footer{height:18px}
 	.topbar{font-size:7px;letter-spacing:.6px}
 	.menu-screen-premium .menu-copy{top:3%;left:5%;width:89%}
 	.menu-screen-premium .menu-copy h1{font-size:clamp(25px,7vw,34px);line-height:.78;margin:6px 0 5px}
