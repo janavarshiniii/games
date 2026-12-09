@@ -177,6 +177,7 @@
 .success-emblem:after{inset:-15px;opacity:.5;animation-delay:.7s}
 .success-emblem span{font:700 29px/1 var(--display);text-shadow:0 0 14px #62e8e4a6}
 .success-panel .result-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:17px 0 12px}
+.victory-panel .result-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
 .success-panel .result-stats>div{min-width:0;padding:9px 5px;border:1px solid #2d4d52;background:linear-gradient(145deg,rgba(20,50,56,.82),rgba(8,19,24,.82));color:#91aaa6;font-size:7px;letter-spacing:.7px;line-height:1.55;animation:success-stat-in .45s ease both}
 .success-panel .result-stats>div:nth-child(2){animation-delay:.08s}
 .success-panel .result-stats>div:nth-child(3){animation-delay:.16s}
@@ -213,6 +214,12 @@
 	.success-panel .result-stats>div{padding:5px 3px}
 	.success-panel .result-stats strong{margin-top:1px;font-size:15px}
 	.success-panel .dialog-action{height:34px}
+	.completion-total-score{margin-top:5px;padding:4px 0}
+	.completion-total-score strong{font-size:20px}
+	.performance-rating{gap:2px;margin:2px 0 5px}
+	.rating-stars{font-size:16px}
+	.completion-actions{margin-top:4px}
+	.completion-actions button,.victory-replay-button{min-height:28px}
 }
 @media(prefers-reduced-motion:reduce){.success-screen.is-visible .success-panel,.success-emblem,.success-emblem:before,.success-emblem:after,.success-panel .result-stats>div{animation:none!important}}
 

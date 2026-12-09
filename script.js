@@ -736,7 +736,7 @@
 		const last=state.level===levelData.length-1,elapsed=Math.floor((performance.now()-levelState.startTime)/1000);
 		const rating=levelState.hits===0?3:levelState.hits===1?2:1,stars="★".repeat(rating)+"☆".repeat(3-rating);
 		if(last){
-			$("victory-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>FINAL SCORE<br><strong>${state.score.toLocaleString()}</strong></div><div>CRYSTALS<br><strong>${state.campaignCrystals}</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
+			$("victory-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>FINAL SCORE<br><strong>${state.score.toLocaleString()}</strong></div><div>DEPTH CLEARED<br><strong>${String(state.level+1).padStart(2,"0")} / 05</strong></div><div>CRYSTALS<br><strong>${state.campaignCrystals}</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
 			$("victory-stars").textContent=stars;$("victory-stars").setAttribute("aria-label",`${rating} out of 3 stars`);
 			state.shake=state.shakeEnabled?8:0;burst(levelData[state.level].array,375,"#72f3ed",64);showScreen("victory-screen");return;
 		}
