@@ -285,7 +285,7 @@ body{display:block;padding:0;background:#050c10}
 .reset-progress-button:hover{border-color:var(--red);background:#30201d;color:#ffe0cc}
 .site-footer{position:absolute;z-index:10;right:0;bottom:0;left:0;height:22px;padding:0 clamp(12px,2vw,28px);display:flex;align-items:center;justify-content:space-between;background:linear-gradient(0deg,rgba(5,12,16,.88),transparent)}
 @media(orientation:portrait){
-	.game-shell{position:fixed;top:50%;left:50%;width:var(--viewport-height,100dvh);height:var(--viewport-width,100vw);transform:translate(-50%,-50%) rotate(-90deg);transform-origin:center}
+	.game-shell{position:fixed;top:50%;left:50%;width:var(--viewport-height,100dvh);height:var(--viewport-width,100vw);transform:translate(-50%,-50%) rotate(90deg);transform-origin:center}
 }
 @media(pointer:coarse){.touch-controls{display:flex}}
 @media(max-height:560px){

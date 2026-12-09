@@ -223,6 +223,18 @@
 		state.screen = id;
 		state.running = id === "game-screen";
 		state.paused = id === "pause-screen" || (id === "how-screen" && state.pauseStarted !== null);
+		if (state.paused && state.audio?.ctx.state === "running") state.audio.ctx.suspend().catch(() => {});
+		else if (state.running && !audioMuted && state.audio?.ctx.state === "suspended") state.audio.ctx.resume().catch(() => {});
+	}
+	function pauseGame() {
+		if (state.screen !== "game-screen") return;
+		showScreen("pause-screen");
+		$("resume-button").focus();
+	}
+	function resumeGame() {
+		if (state.screen !== "pause-screen") return;
+		showScreen("game-screen");
+		$("pause-button").focus();
 	}
 	function openHelp() {
 		helpReturnScreen = state.screen;
@@ -417,7 +429,7 @@
 				const noise = audio.createBufferSource(); noise.buffer=noiseBuffer; noise.loop=true;
 				const noiseGain=audio.createGain(); noiseGain.gain.value=.18; noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(master);noise.start();
 				state.audio.low=low;state.audio.lowGain=lowGain;state.audio.noiseGain=noiseGain;state.audio.filter=filter;
-				state.musicTimer=setInterval(() => { if (!state.musicEnabled || !state.audio) return; const notes=[110,130.81,164.81,146.83];const osc=state.audio.ctx.createOscillator(),gain=state.audio.ctx.createGain();osc.type="sine";osc.frequency.value=notes[Math.floor(Math.random()*notes.length)];gain.gain.setValueAtTime(.0001,state.audio.ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.045,state.audio.ctx.currentTime+.12);gain.gain.exponentialRampToValueAtTime(.0001,state.audio.ctx.currentTime+1.6);osc.connect(gain);gain.connect(state.audio.master);osc.start();osc.stop(state.audio.ctx.currentTime+1.65); }, 1450);
+				state.musicTimer=setInterval(() => { if (!state.musicEnabled || !state.audio || state.paused) return; const notes=[110,130.81,164.81,146.83];const osc=state.audio.ctx.createOscillator(),gain=state.audio.ctx.createGain();osc.type="sine";osc.frequency.value=notes[Math.floor(Math.random()*notes.length)];gain.gain.setValueAtTime(.0001,state.audio.ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.045,state.audio.ctx.currentTime+.12);gain.gain.exponentialRampToValueAtTime(.0001,state.audio.ctx.currentTime+1.6);osc.connect(gain);gain.connect(state.audio.master);osc.start();osc.stop(state.audio.ctx.currentTime+1.65); }, 1450);
 			}
 			if (state.audio.ctx.state === "suspended") state.audio.ctx.resume().catch(() => {});
 		} catch {
@@ -427,7 +439,7 @@
 		}
 	}
 	function sound(type) {
-		if (!state.effectsEnabled || audioMuted) return;
+		if (!state.effectsEnabled || audioMuted || state.paused) return;
 		ensureAudio();
 		if (!state.audio) return;
 		const nowMs = performance.now(), cooldown = type === "move" ? 140 : type === "warning" ? 100 : 45;
@@ -732,7 +744,7 @@
 		$("result-button").onclick=()=>startLevel(state.level+1);showScreen("result-screen");
 	}
 	function render(){ctx.save();if(state.animationsEnabled&&!state.paused&&state.shake>0&&state.shakeEnabled)ctx.translate((Math.random()-.5)*state.shake,(Math.random()-.5)*state.shake);drawBackground();if(["game-screen","pause-screen","result-screen","victory-screen","gameover-screen"].includes(state.screen)&&levelState)drawWorld();ctx.restore();}
-	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else if(!state.paused){if(state.animationsEnabled)state.time+=dt*1000;if(state.screen==="menu-screen"&&state.animationsEnabled)state.camera+=dt*9;}render();requestAnimationFrame(frame);}
+	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else if(!state.paused){if(state.animationsEnabled)state.time+=dt*1000;if(state.screen==="menu-screen"&&state.animationsEnabled)state.camera+=dt*9;}if(!state.paused)render();requestAnimationFrame(frame);}
 
 	function syncLandscapeViewport(){
 		const viewport=window.visualViewport,width=Math.max(1,viewport?.width||window.innerWidth),height=Math.max(1,viewport?.height||window.innerHeight),portrait=height>width;
@@ -750,7 +762,7 @@
 	function updateSoundButton(){const button=$("sound-button");button.textContent=state.effectsEnabled?"♫":"♪";button.setAttribute("aria-pressed",String(state.effectsEnabled));button.setAttribute("aria-label",state.effectsEnabled?"Turn sound effects off":"Turn sound effects on");button.title=`Sound effects ${state.effectsEnabled?"on":"off"}`;}
 	$("play-button").addEventListener("click",()=>{startLevel(0);if(!readStoredValue("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>{$("play-button").click();helpOpener=null;$($("tutorial-screen").classList.contains("is-visible")?"tutorial-start":"pause-button").focus();});$("tutorial-start").addEventListener("click",()=>{writeStoredValue("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{writeStoredValue("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",openHelp);$("help-hud-button").addEventListener("click",openHelp);$("pause-help-button").addEventListener("click",openHelp);$("help-close-button").addEventListener("click",closeHelp);$("how-screen").addEventListener("click",(event)=>{if(event.target===$("how-screen"))closeHelp();});$("how-screen").addEventListener("keydown",(event)=>{if(event.key!=="Tab")return;const buttons=$("how-screen").querySelectorAll("button:not([disabled])"),first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
 	document.querySelectorAll("[data-close]").forEach((button)=>button.addEventListener("click",()=>showScreen("menu-screen")));
-	$("pause-button").addEventListener("click",()=>showScreen("pause-screen"));$("resume-button").addEventListener("click",()=>showScreen("game-screen"));$("restart-button").addEventListener("click",()=>startLevel(state.level));$("return-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
+	$("pause-button").addEventListener("click",pauseGame);$("resume-button").addEventListener("click",resumeGame);$("restart-button").addEventListener("click",()=>{startLevel(state.level);$("pause-button").focus();});$("return-menu-button").addEventListener("click",()=>{showScreen("menu-screen");$("play-button").focus();});
 	$("checkpoint-retry-button").addEventListener("click",retryCheckpoint);$("level-restart-button").addEventListener("click",()=>startLevel(state.level));$("restart-game-button").addEventListener("click",()=>startLevel(0));$("gameover-menu-button").addEventListener("click",()=>showScreen("menu-screen"));$("play-again-button").addEventListener("click",()=>startLevel(0));$("victory-menu-button").addEventListener("click",()=>showScreen("menu-screen"));
 	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("sound-button").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));$("animations-toggle").addEventListener("click",()=>toggleSetting($("animations-toggle"),"animationsEnabled"));
 	$("volume-slider").addEventListener("input",()=>{state.volume=Number($("volume-slider").value);writeStoredValue("cam-volume",state.volume);applyVolume();});
@@ -760,7 +772,7 @@
 	selectDifficulty(initialDifficulty);
 	createMuteControl();createProgressControl();applyVolume();applyBrightness();syncSettingToggles();
 	updateSoundButton();
-	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="how-screen")closeHelp();else if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
+	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="how-screen")closeHelp();else if(state.screen==="game-screen")pauseGame();else if(state.screen==="pause-screen")resumeGame();else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
 	document.querySelectorAll("[data-control]").forEach((button)=>{const control=button.dataset.control;button.addEventListener("pointerdown",(event)=>{event.preventDefault();button.setPointerCapture(event.pointerId);state.touch[control]=true;});["pointerup","pointercancel","lostpointercapture"].forEach((name)=>button.addEventListener(name,()=>state.touch[control]=false));});
 	syncLandscapeViewport();window.addEventListener("resize",syncLandscapeViewport);window.visualViewport?.addEventListener("resize",syncLandscapeViewport);window.screen.orientation?.addEventListener("change",syncLandscapeViewport);
