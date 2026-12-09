@@ -7,6 +7,7 @@
 	const H = canvas.height;
 	const screens = [...document.querySelectorAll(".screen")];
 	const $ = (id) => document.getElementById(id);
+	const recentSoundTimes = new Map();
 	const levelData = [
 		{ name: "THE DESCENT", subtitle: "Old Shaft / 01", width: 1840, valve: [430, 410], tray: [1010, 410], exit: 1730, platforms: [[220,380,112,14],[390,340,122,14],[605,385,110,14],[820,342,132,14],[1060,380,112,14],[1280,335,130,14],[1495,385,105,14]], hazards: [[700,420,32,28,"ore"]], pulse: 0 },
 		{ name: "THE STEAM CHAMBER", subtitle: "Steamworks / 02", width: 2400, autoclaves: [480, 1420], trays: [735, 1715], exit: 2310, barriers: [{x:1120,offset:0},{x:1980,offset:5.1}], vents: [{x:905,offset:0},{x:1465,offset:2.4},{x:1880,offset:4.8}], movers: [{platform:4,range:18,speed:1.25,phase:0},{platform:7,range:22,speed:1.05,phase:2.2}], gaps: [[990,1040],[1570,1630]], platforms: [[220,360,120,14],[400,310,120,14],[610,355,125,14],[820,300,120,14],[1030,350,130,14],[1240,290,125,14],[1450,350,120,14],[1650,300,120,14],[1850,350,120,14],[2070,300,120,14]], hazards: [], pulse: 0 },
@@ -33,6 +34,7 @@
 	const state = { screen: "menu-screen", level: 0, unlocked: Number(localStorage.getItem("cam-unlocked") || 1), difficulty: initialDifficulty, running: false, paused: false, pauseStarted: null, time: 0, camera: 0, shake: 0, shakeEnabled: storedToggle("cam-shake-enabled", true), animationsEnabled: storedToggle("cam-animations-enabled", true), volume: storedRange("cam-volume", 70, 0, 100), brightness: storedRange("cam-brightness", 100, 70, 130), musicEnabled: storedToggle("cam-music-enabled", true), effectsEnabled: storedToggle("cam-effects-enabled", true), footstepTimer: 0, toastTimer: 0, keys: {}, touch: {}, particles: [], ambient: [], audio: null, musicTimer: null, lastFrame: 0, completed: 0, completedTasks: 0, deaths: 0, campaignCrystals: 0, score: 0, highScore: Number(localStorage.getItem("cam-high-score") || 0) };
 	const player = { x: 70, y: 390, w: 22, h: 34, vx: 0, vy: 0, grounded: false, facing: 1, invulnerable: 0 };
 	let levelState = null;
+	let audioMuted = storedToggle("cam-audio-muted", false);
 	let helpReturnScreen = "menu-screen";
 	let helpOpener = null;
 
@@ -92,7 +94,10 @@
 	function applyVolume() {
 		$("volume-slider").value = String(state.volume);
 		$("volume-value").textContent = `${state.volume}%`;
-		if (state.audio) state.audio.master.gain.setTargetAtTime(.075 * state.volume / 100, state.audio.ctx.currentTime, .06);
+		if (state.audio) {
+			try { state.audio.master.gain.setTargetAtTime(audioMuted ? 0 : .075 * state.volume / 100, state.audio.ctx.currentTime, .06); }
+			catch { state.audio = null; }
+		}
 	}
 	function applyBrightness() {
 		$("brightness-slider").value = String(state.brightness);
@@ -105,6 +110,40 @@
 			$(id).setAttribute("aria-checked", String(state[key]));
 		});
 		document.documentElement.classList.toggle("animations-disabled", !state.animationsEnabled);
+	}
+	function createMuteControl() {
+		const effectsRow = $("effects-toggle").closest(".setting-row");
+		if (!effectsRow) return;
+		const row = document.createElement("div");
+		row.className = "setting-row";
+		const description = document.createElement("div");
+		const title = document.createElement("strong");
+		const detail = document.createElement("small");
+		const button = document.createElement("button");
+		const thumb = document.createElement("span");
+		title.textContent = "Mute all audio";
+		detail.textContent = "Silence music and sound effects";
+		button.type = "button";
+		button.className = "toggle-button";
+		button.id = "mute-toggle";
+		button.setAttribute("role", "switch");
+		button.setAttribute("aria-label", "Mute all audio");
+		button.setAttribute("aria-checked", "false");
+		button.append(thumb);
+		description.append(title, detail);
+		row.append(description, button);
+		effectsRow.after(row);
+		button.addEventListener("click", toggleAudioMute);
+	}
+	function toggleAudioMute() {
+		audioMuted = !audioMuted;
+		localStorage.setItem("cam-audio-muted", String(audioMuted));
+		const button = $("mute-toggle");
+		button.classList.toggle("is-on", audioMuted);
+		button.setAttribute("aria-checked", String(audioMuted));
+		button.setAttribute("aria-label", audioMuted ? "Unmute all audio" : "Mute all audio");
+		if (!audioMuted) ensureAudio();
+		applyVolume();
 	}
 	function persistSetting(key) {
 		const storageKeys = { musicEnabled: "cam-music-enabled", effectsEnabled: "cam-effects-enabled", shakeEnabled: "cam-shake-enabled", animationsEnabled: "cam-animations-enabled" };
@@ -301,29 +340,55 @@
 	}
 
 	function ensureAudio() {
-		if (!state.musicEnabled && !state.effectsEnabled) return;
+		if (audioMuted || (!state.musicEnabled && !state.effectsEnabled)) return;
 		const AudioContext = window.AudioContext || window.webkitAudioContext;
 		if (!AudioContext) return;
-		if (!state.audio) {
-			const audio = new AudioContext();
-			const master = audio.createGain(); master.gain.value = .075 * state.volume / 100; master.connect(audio.destination);
-			const low = audio.createOscillator(); low.type = "triangle"; low.frequency.value = 55;
-			const lowGain = audio.createGain(); lowGain.gain.value = state.musicEnabled ? .24 : 0; low.connect(lowGain); lowGain.connect(master); low.start();
-			const filter = audio.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 220;
-			const noiseBuffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate); const channel = noiseBuffer.getChannelData(0);
-			for (let i=0;i<channel.length;i++) channel[i]=(Math.random()*2-1)*.12;
-			const noise = audio.createBufferSource(); noise.buffer=noiseBuffer; noise.loop=true;
-			const noiseGain=audio.createGain(); noiseGain.gain.value=state.musicEnabled ? .18 : 0; noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(master);noise.start();
-			state.audio={ctx:audio,master,low,lowGain,noiseGain,filter};
-			state.musicTimer=setInterval(() => { if (!state.musicEnabled || !state.audio) return; const notes=[110,130.81,164.81,146.83];const osc=state.audio.ctx.createOscillator(),gain=state.audio.ctx.createGain();osc.type="sine";osc.frequency.value=notes[Math.floor(Math.random()*notes.length)];gain.gain.setValueAtTime(.0001,state.audio.ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.045,state.audio.ctx.currentTime+.12);gain.gain.exponentialRampToValueAtTime(.0001,state.audio.ctx.currentTime+1.6);osc.connect(gain);gain.connect(state.audio.master);osc.start();osc.stop(state.audio.ctx.currentTime+1.65); }, 1450);
+		try {
+			if (!state.audio) {
+				const audio = new AudioContext();
+				const master = audio.createGain(); master.gain.value = .075 * state.volume / 100; master.connect(audio.destination);
+				state.audio={ctx:audio,master,activeSfx:new Set()};
+			}
+			const musicAllowed = !["menu-screen", "levels-screen", "settings-screen", "how-screen"].includes(state.screen);
+			if (musicAllowed && state.musicEnabled && !state.audio.lowGain) {
+				const audio = state.audio.ctx, master = state.audio.master;
+				const low = audio.createOscillator(); low.type = "triangle"; low.frequency.value = 55;
+				const lowGain = audio.createGain(); lowGain.gain.value = .24; low.connect(lowGain); lowGain.connect(master); low.start();
+				const filter = audio.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 220;
+				const noiseBuffer = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate); const channel = noiseBuffer.getChannelData(0);
+				for (let i=0;i<channel.length;i++) channel[i]=(Math.random()*2-1)*.12;
+				const noise = audio.createBufferSource(); noise.buffer=noiseBuffer; noise.loop=true;
+				const noiseGain=audio.createGain(); noiseGain.gain.value=.18; noise.connect(filter);filter.connect(noiseGain);noiseGain.connect(master);noise.start();
+				state.audio.low=low;state.audio.lowGain=lowGain;state.audio.noiseGain=noiseGain;state.audio.filter=filter;
+				state.musicTimer=setInterval(() => { if (!state.musicEnabled || !state.audio) return; const notes=[110,130.81,164.81,146.83];const osc=state.audio.ctx.createOscillator(),gain=state.audio.ctx.createGain();osc.type="sine";osc.frequency.value=notes[Math.floor(Math.random()*notes.length)];gain.gain.setValueAtTime(.0001,state.audio.ctx.currentTime);gain.gain.exponentialRampToValueAtTime(.045,state.audio.ctx.currentTime+.12);gain.gain.exponentialRampToValueAtTime(.0001,state.audio.ctx.currentTime+1.6);osc.connect(gain);gain.connect(state.audio.master);osc.start();osc.stop(state.audio.ctx.currentTime+1.65); }, 1450);
+			}
+			if (state.audio.ctx.state === "suspended") state.audio.ctx.resume().catch(() => {});
+		} catch {
+			if (state.musicTimer) clearInterval(state.musicTimer);
+			state.musicTimer = null;
+			state.audio = null;
 		}
-		if (state.audio.ctx.state === "suspended") state.audio.ctx.resume();
 	}
 	function sound(type) {
-		if (!state.effectsEnabled) return; ensureAudio(); if (!state.audio) return;
-		const audio=state.audio.ctx,presets={move:{from:105,to:72,wave:"triangle",gain:.035,duration:.075},jump:{from:185,to:460,wave:"triangle",gain:.065,duration:.18},collect:{from:620,to:1120,wave:"sine",gain:.065,duration:.24},interact:{from:285,to:470,wave:"triangle",gain:.055,duration:.16},hurt:{from:100,to:55,wave:"sawtooth",gain:.09,duration:.17},complete:{from:420,to:820,wave:"sine",gain:.07,duration:.3},warning:{from:250,to:170,wave:"square",gain:.07,duration:.17},steam:{from:130,to:95,wave:"sawtooth",gain:.07,duration:.17},barrier:{from:350,to:210,wave:"square",gain:.065,duration:.17}},preset=presets[type]||presets.interact,osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
-		osc.type=preset.wave;osc.frequency.setValueAtTime(preset.from,now);osc.frequency.exponentialRampToValueAtTime(preset.to,now+preset.duration*.72);
-		gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(preset.gain,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+preset.duration);osc.connect(gain);gain.connect(state.audio.master);osc.start(now);osc.stop(now+preset.duration);
+		if (!state.effectsEnabled || audioMuted) return;
+		ensureAudio();
+		if (!state.audio) return;
+		const nowMs = performance.now(), cooldown = type === "move" ? 140 : type === "warning" ? 100 : 45;
+		if (nowMs - (recentSoundTimes.get(type) ?? -Infinity) < cooldown) return;
+		const activeSfx = state.audio.activeSfx;
+		if (activeSfx.size >= 5) {
+			if (type !== "gameover" && type !== "levelComplete") return;
+			const oldest = activeSfx.values().next().value;
+			try { oldest.stop(); } catch {}
+			activeSfx.delete(oldest);
+		}
+		recentSoundTimes.set(type, nowMs);
+		try {
+			const audio=state.audio.ctx,presets={menu:{from:420,to:650,wave:"triangle",gain:.035,duration:.09},move:{from:105,to:72,wave:"triangle",gain:.035,duration:.075},jump:{from:185,to:460,wave:"triangle",gain:.065,duration:.18},collect:{from:620,to:1120,wave:"sine",gain:.065,duration:.24},interact:{from:285,to:470,wave:"triangle",gain:.055,duration:.16},hurt:{from:100,to:55,wave:"sawtooth",gain:.09,duration:.17},complete:{from:420,to:820,wave:"sine",gain:.07,duration:.3},levelComplete:{from:500,to:1040,wave:"sine",gain:.075,duration:.48},gameover:{from:220,to:58,wave:"triangle",gain:.085,duration:.58},warning:{from:250,to:170,wave:"square",gain:.07,duration:.17},steam:{from:130,to:95,wave:"sawtooth",gain:.07,duration:.17},barrier:{from:350,to:210,wave:"square",gain:.065,duration:.17}},preset=presets[type]||presets.interact,osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime;
+			osc.type=preset.wave;osc.frequency.setValueAtTime(preset.from,now);osc.frequency.exponentialRampToValueAtTime(preset.to,now+preset.duration*.72);
+			gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(preset.gain,now+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+preset.duration);osc.connect(gain);gain.connect(state.audio.master);
+			activeSfx.add(osc);osc.onended=()=>{activeSfx.delete(osc);try{osc.disconnect();gain.disconnect();}catch{}};osc.start(now);osc.stop(now+preset.duration);
+		} catch {}
 	}
 
 	function drawBackground() {
@@ -455,7 +520,7 @@
 		if(state.animationsEnabled)state.time+=dt;const data=levelData[state.level],now=performance.now(),elapsed=(now-levelState.startTime)/1000,timerElapsed=(now-levelState.timerStartTime)/1000;
 		if(timerElapsed>=levelState.timeLimit){
 			$("gameover-copy").textContent=`SHIFT TIME EXPIRED. Retry this sector or restart the level to begin a fresh ${difficulties[state.difficulty].label.toLowerCase()} shift.`;
-			sound("hurt");showScreen("gameover-screen");return;
+			sound("gameover");showScreen("gameover-screen");return;
 		}
 		if(state.level===2){
 			const tremor=levelState.tremor;tremor.timer-=dt;
@@ -535,7 +600,7 @@
 		const oxy=10-Math.min(6,Math.floor(elapsed/55));document.querySelectorAll(".oxygen-meter i").forEach((el,i)=>el.style.background=i<oxy?"#39bbb4":"#152a2d");
 	}
 	function missionComplete(index){if(index===1)return levelState.trays.length===2&&levelState.trays.every(Boolean);if(index===2)return levelState.nodes.length===3&&levelState.nodes.every(Boolean)&&levelState.autoclave;if(index===3)return levelState.valves.length===4&&levelState.valves.every(Boolean)&&levelState.stabilized&&levelState.trays.length===3&&levelState.trays.every(Boolean);if(index===4)return levelState.nodes.length===3&&levelState.nodes.every(Boolean)&&levelState.valves.length===4&&levelState.valves.every(Boolean)&&levelState.stabilized&&levelState.trays.length===1&&levelState.trays[0];return levelState.valve&&levelState.tray;}
-	function registerStrike(message){levelState.hits++;if(levelState.hits>=3){$("gameover-copy").textContent="Three strikes. Your secured checkpoint is still available.";state.running=false;showScreen("gameover-screen");return true;}toast(message);return false;}
+	function registerStrike(message){levelState.hits++;if(levelState.hits>=3){$("gameover-copy").textContent="Three strikes. Your secured checkpoint is still available.";state.running=false;sound("gameover");showScreen("gameover-screen");return true;}toast(message);return false;}
 	function retryCheckpoint(){const data=levelData[state.level];player.x=(data.checkpoints?.[levelState.checkpoint]??0)+30;player.y=390;player.vx=0;player.vy=0;player.invulnerable=1600;player.supportPlatform=null;levelState.hits=0;levelState.timerStartTime=performance.now();levelState.timerStarted=true;state.camera=Math.max(0,player.x-W*.36);showScreen("game-screen");toast("CHECKPOINT RESTORED — KEEP MOVING");}
 	function nearInteractable(){
 		const data=levelData[state.level],x=player.x+player.w/2;
@@ -596,7 +661,7 @@
 		state.running=false;state.completed++;awardScore(1000);
 		const scoreEarned=state.score-levelState.scoreAtStart;
 		state.unlocked=Math.max(state.unlocked,Math.min(levelData.length,state.level+2));
-		localStorage.setItem("cam-unlocked",String(state.unlocked));sound("complete");
+		localStorage.setItem("cam-unlocked",String(state.unlocked));sound("levelComplete");
 		const last=state.level===levelData.length-1,elapsed=Math.floor((performance.now()-levelState.startTime)/1000);
 		if(last){
 			$("victory-stats").innerHTML=`<div>SCORE EARNED<br><strong>+${scoreEarned.toLocaleString()}</strong></div><div>FINAL SCORE<br><strong>${state.score.toLocaleString()}</strong></div><div>CRYSTALS<br><strong>${state.campaignCrystals}</strong></div><div>SHIFT TIME<br><strong>${elapsed}s</strong></div>`;
@@ -613,7 +678,13 @@
 	function frame(now){const dt=Math.min(.034,(now-state.lastFrame)/1000||0);state.lastFrame=now;if(state.running&&!state.paused)update(dt);else if(!state.paused){if(state.animationsEnabled)state.time+=dt*1000;if(state.screen==="menu-screen"&&state.animationsEnabled)state.camera+=dt*9;}render();requestAnimationFrame(frame);}
 
 	function initAmbient(){state.ambient=Array.from({length:42},(_,i)=>({x:Math.random()*W,y:Math.random()*H,size:Math.random()<.2?2:1,speed:.08+Math.random()*.28,alpha:.12+Math.random()*.35,phase:i,color:Math.random()<.25?"#61dfd6":"#d4ba81"}));}
-	function toggleSetting(button,key){state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));persistSetting(key);if(key==="animationsEnabled"){document.documentElement.classList.toggle("animations-disabled",!state.animationsEnabled);if(!state.animationsEnabled)state.particles.length=0;}if(key==="musicEnabled"&&state.audio){const gain=state.musicEnabled?.22:0;state.audio.lowGain.gain.setTargetAtTime(gain,state.audio.ctx.currentTime,.08);state.audio.noiseGain.gain.setTargetAtTime(state.musicEnabled?.18:0,state.audio.ctx.currentTime,.08);}if(state[key]&&(key==="musicEnabled"||key==="effectsEnabled"))ensureAudio();updateSoundButton();}
+	function toggleSetting(button,key){
+		state[key]=!state[key];button.classList.toggle("is-on",state[key]);button.setAttribute("aria-checked",String(state[key]));persistSetting(key);
+		if(key==="animationsEnabled"){document.documentElement.classList.toggle("animations-disabled",!state.animationsEnabled);if(!state.animationsEnabled)state.particles.length=0;}
+		if(key==="musicEnabled"&&state.audio?.lowGain){const gain=state.musicEnabled?.22:0;state.audio.lowGain.gain.setTargetAtTime(gain,state.audio.ctx.currentTime,.08);state.audio.noiseGain.gain.setTargetAtTime(state.musicEnabled?.18:0,state.audio.ctx.currentTime,.08);}
+		if(state[key]&&(key==="musicEnabled"||key==="effectsEnabled"))ensureAudio();
+		updateSoundButton();
+	}
 	function updateSoundButton(){const button=$("sound-button");button.textContent=state.effectsEnabled?"♫":"♪";button.setAttribute("aria-pressed",String(state.effectsEnabled));button.setAttribute("aria-label",state.effectsEnabled?"Turn sound effects off":"Turn sound effects on");button.title=`Sound effects ${state.effectsEnabled?"on":"off"}`;}
 	$("play-button").addEventListener("click",()=>{startLevel(0);if(!localStorage.getItem("cam-tutorial-seen"))showScreen("tutorial-screen");});$("guide-start-button").addEventListener("click",()=>{$("play-button").click();helpOpener=null;$($("tutorial-screen").classList.contains("is-visible")?"tutorial-start":"pause-button").focus();});$("tutorial-start").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("tutorial-skip").addEventListener("click",()=>{localStorage.setItem("cam-tutorial-seen","1");showScreen("game-screen");});$("levels-button").addEventListener("click",openLevels);$("how-button").addEventListener("click",openHelp);$("help-hud-button").addEventListener("click",openHelp);$("pause-help-button").addEventListener("click",openHelp);$("help-close-button").addEventListener("click",closeHelp);$("how-screen").addEventListener("click",(event)=>{if(event.target===$("how-screen"))closeHelp();});$("how-screen").addEventListener("keydown",(event)=>{if(event.key!=="Tab")return;const buttons=$("how-screen").querySelectorAll("button:not([disabled])"),first=buttons[0],last=buttons[buttons.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});$("settings-button").addEventListener("click",()=>showScreen("settings-screen"));$("exit-button").addEventListener("click",()=>toast("SHIFT LOGGED — YOU CAN CLOSE THIS WINDOW"));$("home-button").addEventListener("click",(event)=>{event.preventDefault();showScreen("menu-screen");});
 	document.querySelectorAll("[data-close]").forEach((button)=>button.addEventListener("click",()=>showScreen("menu-screen")));
@@ -622,9 +693,10 @@
 	$("music-toggle").addEventListener("click",()=>toggleSetting($("music-toggle"),"musicEnabled"));$("effects-toggle").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("sound-button").addEventListener("click",()=>toggleSetting($("effects-toggle"),"effectsEnabled"));$("shake-toggle").addEventListener("click",()=>toggleSetting($("shake-toggle"),"shakeEnabled"));$("animations-toggle").addEventListener("click",()=>toggleSetting($("animations-toggle"),"animationsEnabled"));
 	$("volume-slider").addEventListener("input",()=>{state.volume=Number($("volume-slider").value);localStorage.setItem("cam-volume",String(state.volume));applyVolume();});
 	$("brightness-slider").addEventListener("input",()=>{state.brightness=Number($("brightness-slider").value);localStorage.setItem("cam-brightness",String(state.brightness));applyBrightness();});
+	document.addEventListener("click", (event) => { if (event.target instanceof Element && event.target.closest("#menu-screen button, .overlay-screen button, .hud-icon, #sound-button, #home-button")) sound("menu"); }, true);
 	document.querySelectorAll("[data-difficulty]").forEach((button) => button.addEventListener("click", () => selectDifficulty(button.dataset.difficulty)));
 	selectDifficulty(initialDifficulty);
-	applyVolume();applyBrightness();syncSettingToggles();
+	createMuteControl();applyVolume();applyBrightness();syncSettingToggles();
 	updateSoundButton();
 	window.addEventListener("keydown",(event)=>{if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(event.code))event.preventDefault();if(event.code==="Escape"){if(state.screen==="how-screen")closeHelp();else if(state.screen==="game-screen")showScreen("pause-screen");else if(state.screen==="pause-screen")showScreen("game-screen");else if(state.screen!=="menu-screen")showScreen("menu-screen");return;}if(state.paused)return;state.keys[event.code]=true;if(event.code==="KeyE"&&state.running){state.keys.KeyE=true;}});
 	window.addEventListener("keyup",(event)=>{state.keys[event.code]=false;});
