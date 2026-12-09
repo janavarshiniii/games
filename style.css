@@ -227,3 +227,45 @@
 @media(max-width:520px){.settings-panel-enhanced{padding:18px 17px 20px}.settings-panel-enhanced .setting-row{gap:9px;padding:8px 0}.settings-panel-enhanced .setting-range{grid-template-columns:minmax(0,1fr) minmax(120px,1fr)}.range-control{gap:6px}.range-control output{min-width:34px;font-size:8px}}
 @media(max-width:360px){.settings-panel-enhanced .setting-range{grid-template-columns:1fr;gap:5px}.range-control{padding-left:2px}}
 @media(max-height:560px){.settings-panel-enhanced{padding-top:13px;padding-bottom:15px}.settings-panel-enhanced .dialog-top{margin-bottom:6px}.settings-panel-enhanced .setting-row{padding:6px 0}.settings-panel-enhanced .setting-row:first-of-type{margin-top:8px}.settings-panel-enhanced .setting-row strong{font-size:12px}.settings-panel-enhanced .setting-row small{margin-top:2px}.settings-panel-enhanced .dialog-action{height:34px;margin-top:9px}}
+
+.menu-screen-premium .menu-copy{width:min(48%,480px)}
+.menu-screen-premium .menu-actions{width:min(310px,100%);margin-top:14px}
+.menu-screen-premium .button-row{display:grid;grid-template-columns:1fr 1.22fr;gap:8px;margin-top:8px}
+.menu-screen-premium .button-row.lower-row{grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.menu-screen-premium .primary-button,.menu-screen-premium .secondary-button,.menu-screen-premium .text-button{width:100%;min-width:0;justify-content:center}
+.menu-screen-premium .primary-button{min-height:44px;font-size:11px}
+.menu-screen-premium .secondary-button{min-height:36px;padding:0 10px;font-size:9px;white-space:nowrap}
+.menu-screen-premium .text-button{min-height:32px;font-size:8px}
+.menu-screen-premium .difficulty-options{gap:7px}
+.menu-screen-premium .difficulty-option{height:30px;font-size:9px}
+.menu-screen-premium :is(.primary-button,.secondary-button,.text-button,.difficulty-option){transition:transform .2s ease,background-color .2s ease,border-color .2s ease,color .2s ease,box-shadow .2s ease}
+.menu-screen-premium :is(.primary-button,.secondary-button,.text-button,.difficulty-option):focus-visible{outline:2px solid #a2fff5;outline-offset:3px}
+.menu-screen-premium :is(.primary-button,.secondary-button,.text-button,.difficulty-option):disabled{cursor:not-allowed;opacity:.55;transform:none;box-shadow:none}
+.menu-screen-premium .button-arrow{transition:transform .2s ease}
+.menu-screen-premium .primary-button:hover .button-arrow,.menu-screen-premium .text-button:hover span:last-child{transform:translate(2px,-1px)}
+.overlay-screen.is-visible{animation:panel-arrive .34s cubic-bezier(.2,.7,.2,1) both}
+
+@media(max-width:700px){
+	.menu-screen-premium .menu-copy{left:6%;width:min(74%,390px)}
+	.menu-screen-premium .menu-actions{width:min(300px,100%)}
+	.menu-screen-premium .primary-button{min-height:40px}
+	.menu-screen-premium .secondary-button{min-height:34px}
+}
+@media(max-width:460px){
+	.menu-screen-premium .menu-copy{left:5%;width:89%}
+	.menu-screen-premium .menu-actions{width:min(300px,100%);margin-top:8px}
+	.menu-screen-premium .button-row{gap:7px}
+	.menu-screen-premium .secondary-button{padding:0 7px;font-size:8px}
+	.menu-screen-premium .difficulty-options{gap:6px}
+	.menu-screen-premium .difficulty-option{height:28px}
+}
+@media(max-height:560px) and (max-width:700px){
+	.menu-screen-premium .menu-copy{width:min(66%,360px)}
+	.menu-screen-premium .menu-actions{width:min(260px,100%)}
+	.menu-screen-premium .secondary-button{min-height:26px}
+	.menu-screen-premium .text-button{min-height:27px}
+}
+@media(prefers-reduced-motion:reduce){
+	.menu-screen-premium :is(.primary-button,.secondary-button,.text-button,.difficulty-option,.button-arrow){transition:none!important}
+	.overlay-screen.is-visible{animation:none!important}
+}
